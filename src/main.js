@@ -14,6 +14,7 @@ import {
 } from './chemistry/reagents.js';
 import { buildLabEnvironment } from './lab/environment.js';
 import { LabVfxSystem } from './lab/vfx.js';
+import { ProceduralDestructionSystem } from './lab/destruction.js';
 import {
   createVessel,
   createReagentBottle,
@@ -48,7 +49,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPrefere
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.04;
 
@@ -57,7 +58,9 @@ const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerH
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.28, 1.24);
+// Half-resolution bloom (4x lower GPU fill-rate + high HDR threshold 1.85 = ZERO glare on white objects!)
+const bloomRes = new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth * 0.5)), Math.max(1, Math.floor(window.innerHeight * 0.5)));
+const bloomPass = new UnrealBloomPass(bloomRes, 0.16, 0.25, 1.85);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 let bloomEnabled = true;
@@ -69,6 +72,7 @@ scene.add(rack2);
 
 const envData = buildLabEnvironment(scene, renderer);
 const vfxSystem = new LabVfxSystem(scene);
+const destruction = new ProceduralDestructionSystem(scene, envData.placeSurfaces);
 const entities = [...envData.interactables, rack1.userData.rackEntity, rack2.userData.rackEntity];
 const updatables = [...envData.interactables];
 const vessels = [];
@@ -112,6 +116,11 @@ const onReaction = (msg, type = 'rxn', achTag = null, eq = '') => {
     if (spFocus?.mesh) {
       const sp = spFocus.mesh.position.clone();
       vfxSystem.trigger('spill', sp, spFocus.mixture.flashColor || 0x38bdf8, 1);
+      // Procedural Borosilicate Fracture on energetic detonation outside active Fume Hood!
+      if (achTag === 'energetic_blast' && !envData.isAnyHoodActive() && player?.heldItem !== spFocus) {
+        destruction.shatterVessel(spFocus, 1.0, spFocus.mixture.flashColor || 0xcbe9fa, vfxSystem);
+        player?.notify('Vessel shattered from blast shockwave! Press Reset Lab or wait for replacement.', 'warn');
+      }
     }
   }
   if (player) {
@@ -848,18 +857,28 @@ document.querySelectorAll('.q-btn').forEach((btn) => {
       renderer.shadowMap.enabled = false;
       renderer.setPixelRatio(1);
       bloomEnabled = false;
+      envData.setVolumetricVisible(false);
     } else if (q === 'med') {
       renderer.shadowMap.enabled = true;
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.15));
+      envData.keyLight.shadow.mapSize.set(1024, 1024);
+      envData.keyLight.shadow.map?.dispose();
+      envData.keyLight.shadow.map = null;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.1));
       bloomEnabled = true;
+      envData.setVolumetricVisible(true);
     } else {
       renderer.shadowMap.enabled = true;
+      envData.keyLight.shadow.mapSize.set(2048, 2048);
+      envData.keyLight.shadow.map?.dispose();
+      envData.keyLight.shadow.map = null;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35));
       bloomEnabled = true;
+      envData.setVolumetricVisible(true);
     }
     renderer.setSize(window.innerWidth, window.innerHeight);
     composer.setSize(window.innerWidth, window.innerHeight);
-    bloomPass.setSize(window.innerWidth, window.innerHeight);
+    bloomPass.setSize(Math.max(1, Math.floor(window.innerWidth * 0.5)), Math.max(1, Math.floor(window.innerHeight * 0.5)));
+    vfxSystem.gpu.setPixelRatio(renderer.getPixelRatio());
     player.notify(`Graphics preset: ${q.toUpperCase()}`);
   });
 });
@@ -894,13 +913,14 @@ document.getElementById('btn-enter-lab').addEventListener('click', () => {
 });
 document.getElementById('btn-resume-lab').addEventListener('click', () => player.lock());
 document.getElementById('btn-reset-lab').addEventListener('click', () => {
+  destruction.restoreAll();
   for (const v of vessels) {
     v.mixture.clear();
     v.updateVisuals();
   }
   waterBeaker.mixture.addReagent('H2O', 140);
   waterBeaker.updateVisuals();
-  player.notify('All glassware rinsed and reset to clean laboratory state.');
+  player.notify('All glassware replaced, rinsed and reset to clean laboratory state.');
   player.lock();
 });
 document.getElementById('btn-open-guide-start').addEventListener('click', () => player.toggleNotebook(true));
@@ -930,7 +950,8 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
-  bloomPass.setSize(window.innerWidth, window.innerHeight);
+  bloomPass.setSize(Math.max(1, Math.floor(window.innerWidth * 0.5)), Math.max(1, Math.floor(window.innerHeight * 0.5)));
+  vfxSystem.gpu.setPixelRatio(renderer.getPixelRatio());
 });
 
 // --- 8. Northwind Boot Loader ---
@@ -1066,7 +1087,9 @@ function animate() {
   elapsed += dt;
 
   player.update(dt, elapsed);
+  envData.update(dt, elapsed);
   vfxSystem.update(dt, camera);
+  destruction.update(dt);
   for (const item of updatables) {
     if (item.update) item.update(dt, elapsed, onReaction, vfxSystem);
   }
@@ -1090,6 +1113,7 @@ window.__alchemia = {
   vessels,
   entities,
   vfxSystem,
+  destruction,
   envData
 };
 

@@ -16,10 +16,10 @@ export function createFloorTextures() {
   const rctx = roughCanvas.getContext('2d');
   const bctx = bumpCanvas.getContext('2d');
 
-  // Eye-comfortable dark slate terrazzo floor
-  ctx.fillStyle = '#252c37';
+  // Eye-comfortable dark slate terrazzo floor (satin matte PBR roughness — zero glare hotspots)
+  ctx.fillStyle = '#242b36';
   ctx.fillRect(0, 0, size, size);
-  rctx.fillStyle = '#5c5c5c';
+  rctx.fillStyle = '#b4b4b4';
   rctx.fillRect(0, 0, size, size);
   bctx.fillStyle = '#888888';
   bctx.fillRect(0, 0, size, size);
@@ -28,11 +28,11 @@ export function createFloorTextures() {
     const x = Math.random() * size;
     const y = Math.random() * size;
     const r = 0.8 + Math.random() * 2.2;
-    const base = 32 + Math.floor(Math.random() * 34);
+    const base = 30 + Math.floor(Math.random() * 30);
     ctx.fillStyle = `rgb(${base},${base + 5},${base + 11})`;
     ctx.fillRect(x, y, r, r);
 
-    const rs = 62 + Math.floor(Math.random() * 55);
+    const rs = 152 + Math.floor(Math.random() * 58);
     rctx.fillStyle = `rgb(${rs},${rs},${rs})`;
     rctx.fillRect(x, y, r, r);
 
@@ -86,9 +86,9 @@ export function createBenchtopTextures() {
   const rctx = roughCanvas.getContext('2d');
   const bctx = bumpCanvas.getContext('2d');
 
-  ctx.fillStyle = '#141a23';
+  ctx.fillStyle = '#151b24';
   ctx.fillRect(0, 0, size, size);
-  rctx.fillStyle = '#4e4e4e';
+  rctx.fillStyle = '#bdbdbd';
   rctx.fillRect(0, 0, size, size);
   bctx.fillStyle = '#808080';
   bctx.fillRect(0, 0, size, size);
@@ -97,11 +97,11 @@ export function createBenchtopTextures() {
     const x = Math.random() * size;
     const y = Math.random() * size;
     const s = 1 + Math.random() * 2.2;
-    const v = 16 + Math.floor(Math.random() * 20);
+    const v = 17 + Math.floor(Math.random() * 19);
     ctx.fillStyle = `rgb(${v},${v + 5},${v + 12})`;
     ctx.fillRect(x, y, s, s);
 
-    const rv = 62 + Math.floor(Math.random() * 44);
+    const rv = 166 + Math.floor(Math.random() * 52);
     rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
     rctx.fillRect(x, y, s, s);
 
@@ -422,7 +422,7 @@ export function createReagentLabelTexture(reagent) {
   const c = makeCanvas(512, 256);
   const ctx = c.getContext('2d');
 
-  ctx.fillStyle = '#edf2f7';
+  ctx.fillStyle = '#c4cdd6';
   ctx.fillRect(0, 0, 512, 256);
 
   const stripeColor =

@@ -100,7 +100,7 @@ export class LabPlayer {
 
     // Anatomically contoured Nitrile-Gloved Lab Hand & Tapered Forearm Cuff
     this.gloveGroup = new THREE.Group();
-    const gloveMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.44, metalness: 0.06, clearcoat: 0.25 });
+    const gloveMat = new THREE.MeshPhysicalMaterial({ color: 0x0284c7, roughness: 0.44, metalness: 0.06, clearcoat: 0.25 });
     const palmShape = new THREE.Shape();
     palmShape.moveTo(-0.028, -0.022);
     palmShape.quadraticCurveTo(-0.034, 0.018, -0.024, 0.044);

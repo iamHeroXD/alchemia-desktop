@@ -102,15 +102,15 @@ function createWindow() {
           await snap(name);
         }
 
-        // Trigger Thermite + Volumetric Bunsen Flame + Smart Glasses on Central Island & capture
+        // Trigger Thermite + Raymarched Bunsen Flame + Smart Glasses on Central Island & capture
         await mainWindow.webContents.executeJavaScript(`(() => {
           const p = window.__alchemia.player;
           p.toggleSmartGlasses();
           const b = window.__alchemia.entities.find((e) => e.equipKind === 'bunsen');
           if (b && !b.isLit) b.interact(p);
-          p.camera.position.set(-1.3, 1.35, 1.45);
-          p.yaw = p.targetYaw = 0.15;
-          p.pitch = p.targetPitch = -0.3;
+          p.camera.position.set(-2.35, 1.32, 1.32);
+          p.yaw = p.targetYaw = 0.25;
+          p.pitch = p.targetPitch = -0.26;
           const v = window.__alchemia.vessels[0];
           v.mixture.addReagent('H2O', 60);
           v.mixture.addReagent('Luminol', 10);
@@ -119,9 +119,23 @@ function createWindow() {
           v.updateVisuals();
           const wp = v.mesh.position.clone();
           window.__alchemia.vfxSystem.trigger('thermite', wp, 0xfef08a, 1);
+          window.__alchemia.destruction.shatterVessel(window.__alchemia.vessels[2], 0.9, 0x38bdf8, window.__alchemia.vfxSystem);
         })()`);
-        await wait(600);
+        await wait(900);
         await snap('06_smart_glasses_vfx');
+
+        // Capture Analytical Bench Raymarched Plasma Orb + draw-call metrics
+        const renderStats = await mainWindow.webContents.executeJavaScript(`(() => {
+          const p = window.__alchemia.player;
+          p.camera.position.set(-0.45, 1.25, -8.35);
+          p.yaw = p.targetYaw = 0.0;
+          p.pitch = p.targetPitch = -0.18;
+          const r = window.__alchemia.renderer.info.render;
+          return { calls: r.calls, triangles: r.triangles, geometries: window.__alchemia.renderer.info.memory.geometries };
+        })()`);
+        console.log('RENDER_STATS:', JSON.stringify(renderStats));
+        await wait(550);
+        await snap('08_plasma_orb');
 
         // Inspect Organic Island Liebig Distillation Rig + First-Person Gloved Hand holding bottle
         await mainWindow.webContents.executeJavaScript(`(() => {

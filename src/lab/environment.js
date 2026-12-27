@@ -1,6 +1,12 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { labAudio } from './audio.js';
+import {
+  applySlopeMasking,
+  createLabEnvironmentMap,
+  createVolumetricLightShafts,
+  createRaymarchedPlasmaOrb
+} from './shaders.js';
+import { InstancedBatch, buildProceduralOverheadInfrastructure } from './procedural.js';
 import {
   createFloorTextures,
   createBenchtopTextures,
@@ -15,12 +21,11 @@ import {
 } from './textures.js';
 
 export function buildLabEnvironment(scene, renderer) {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environment = envTex;
-  scene.environmentIntensity = 0.65;
-  scene.background = new THREE.Color(0x0f141c);
-  scene.fog = new THREE.FogExp2(0x111720, 0.014);
+  // Custom procedural HDR Laboratory IBL (replaces generic studio RoomEnvironment)
+  scene.environment = createLabEnvironmentMap(renderer);
+  scene.environmentIntensity = 0.58;
+  scene.background = new THREE.Color(0x0f151e);
+  scene.fog = new THREE.FogExp2(0x111822, 0.011);
 
   const colliders = [];
   const placeSurfaces = [];
@@ -30,109 +35,122 @@ export function buildLabEnvironment(scene, renderer) {
   const addCollider = (minX, maxX, minZ, maxZ) => colliders.push({ minX, maxX, minZ, maxZ });
   const addSurface = (name, minX, maxX, minZ, maxZ, y) => placeSurfaces.push({ name, minX, maxX, minZ, maxZ, y });
 
-  // Warm eye-comfortable architectural lighting (optimized for steady 60 FPS)
-  const hemi = new THREE.HemisphereLight(0xcbd5e1, 0x1e2530, 0.72);
+  // Balanced non-glaring architectural lighting + tight crisp shadow frustum
+  const hemi = new THREE.HemisphereLight(0xc8d4e3, 0x2a3444, 1.08);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xfff1dc, 1.25);
-  keyLight.position.set(4.5, 7.8, 5.5);
+  const keyLight = new THREE.DirectionalLight(0xf6efe4, 1.24);
+  keyLight.position.set(4.5, 8.2, 5.2);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.mapSize.set(2048, 2048);
   keyLight.shadow.camera.near = 0.5;
-  keyLight.shadow.camera.far = 30;
-  keyLight.shadow.camera.left = -14;
-  keyLight.shadow.camera.right = 14;
-  keyLight.shadow.camera.top = 14;
-  keyLight.shadow.camera.bottom = -14;
-  keyLight.shadow.bias = -0.0005;
+  keyLight.shadow.camera.far = 28;
+  keyLight.shadow.camera.left = -12.5;
+  keyLight.shadow.camera.right = 12.5;
+  keyLight.shadow.camera.top = 11.5;
+  keyLight.shadow.camera.bottom = -11.5;
+  keyLight.shadow.bias = -0.0003;
+  keyLight.shadow.normalBias = 0.025;
   scene.add(keyLight);
 
-  for (const [lx, ly, lz] of [
-    [-6.0, 3.8, -3.5],
-    [6.0, 3.8, -3.5],
-    [0.0, 3.8, 4.5]
+  // Soft wide architectural fill bounce lights (high elevation + linear decay = bright readability, ZERO white glare!)
+  for (const [lx, ly, lz, li] of [
+    [-6.5, 3.95, -3.5, 4.6],
+    [6.5, 3.95, -3.5, 4.6],
+    [0.0, 3.95, 4.8, 4.4],
+    [10.2, 3.65, -0.5, 3.4],
+    [-3.4, 3.45, -7.8, 3.6]
   ]) {
-    const pt = new THREE.PointLight(0xffeed9, 13, 22, 1.4);
+    const pt = new THREE.PointLight(0xf0e9df, li, 28, 1.0);
     pt.position.set(lx, ly, lz);
     scene.add(pt);
   }
 
-  // PBR Materials
+  // Calibrated PBR Materials with World-Space Slope Masking
   const floorTex = createFloorTextures();
-  const floorMat = new THREE.MeshStandardMaterial({
-    map: floorTex.map,
-    roughnessMap: floorTex.roughnessMap,
-    bumpMap: floorTex.bumpMap,
-    bumpScale: 0.01,
-    roughness: 0.48,
-    metalness: 0.08
-  });
+  const floorMat = applySlopeMasking(
+    new THREE.MeshStandardMaterial({
+      map: floorTex.map,
+      roughnessMap: floorTex.roughnessMap,
+      bumpMap: floorTex.bumpMap,
+      bumpScale: 0.012,
+      roughness: 0.86,
+      metalness: 0.06
+    }),
+    { tintHex: 0x1b222c, strength: 0.14, roughBoost: 0.12, scale: 0.85, sharpness: 2.0 }
+  );
 
   const benchTex = createBenchtopTextures();
-  const benchtopMat = new THREE.MeshStandardMaterial({
-    map: benchTex.map,
-    roughnessMap: benchTex.roughnessMap,
-    bumpMap: benchTex.bumpMap,
-    bumpScale: 0.005,
-    roughness: 0.36,
-    metalness: 0.1
-  });
+  const benchtopMat = applySlopeMasking(
+    new THREE.MeshStandardMaterial({
+      map: benchTex.map,
+      roughnessMap: benchTex.roughnessMap,
+      bumpMap: benchTex.bumpMap,
+      bumpScale: 0.006,
+      roughness: 0.92,
+      metalness: 0.06
+    }),
+    { tintHex: 0x202833, strength: 0.18, roughBoost: 0.12, scale: 2.4, sharpness: 2.2 }
+  );
 
   const woodTex = createCabinetWoodTexture();
   const cabinetWoodMat = new THREE.MeshStandardMaterial({
     map: woodTex.map,
     bumpMap: woodTex.bumpMap,
     bumpScale: 0.006,
-    roughness: 0.62,
-    metalness: 0.05
+    roughness: 0.68,
+    metalness: 0.08
   });
 
   const wallUpTex = createWallUpperTextures();
-  const wallUpperMat = new THREE.MeshStandardMaterial({
-    map: wallUpTex.map,
-    bumpMap: wallUpTex.bumpMap,
-    bumpScale: 0.01,
-    roughness: 0.82,
-    metalness: 0.04
-  });
+  const wallUpperMat = applySlopeMasking(
+    new THREE.MeshStandardMaterial({
+      map: wallUpTex.map,
+      bumpMap: wallUpTex.bumpMap,
+      bumpScale: 0.01,
+      roughness: 0.86,
+      metalness: 0.04
+    }),
+    { tintHex: 0x2b3340, strength: 0.12, roughBoost: 0.08, scale: 1.5, sharpness: 2.0 }
+  );
 
   const wallTileTex = createWallTileTextures();
   const wallTileMat = new THREE.MeshStandardMaterial({
     map: wallTileTex.map,
     bumpMap: wallTileTex.bumpMap,
     bumpScale: 0.014,
-    roughness: 0.32,
-    metalness: 0.08
+    roughness: 0.48,
+    metalness: 0.06
   });
 
   const ceilingMat = new THREE.MeshStandardMaterial({
     map: createCeilingTexture(),
-    roughness: 0.86,
-    metalness: 0.04
+    roughness: 0.92,
+    metalness: 0.02
   });
 
-  const cabinetFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.55, metalness: 0.25 });
+  const cabinetFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.64, metalness: 0.22 });
 
   const steelTex = createBrushedSteelTexture();
   const steelMat = new THREE.MeshStandardMaterial({
     map: steelTex,
-    color: 0xc2ccd8,
-    roughness: 0.28,
-    metalness: 0.86
+    color: 0xaab5c2,
+    roughness: 0.36,
+    metalness: 0.82
   });
 
-  const brassMat = new THREE.MeshStandardMaterial({ color: 0xc99c4a, roughness: 0.25, metalness: 0.88 });
-  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x141922, roughness: 0.42, metalness: 0.72 });
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xb88f46, roughness: 0.32, metalness: 0.85 });
+  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x141922, roughness: 0.48, metalness: 0.68 });
 
   const glassWindowMat = new THREE.MeshPhysicalMaterial({
-    color: 0x93c5fd,
+    color: 0x8dbfe8,
     transparent: true,
-    opacity: 0.2,
-    roughness: 0.05,
+    opacity: 0.18,
+    roughness: 0.06,
     metalness: 0.05,
-    clearcoat: 1.0,
-    reflectivity: 1.0,
-    envMapIntensity: 1.4,
+    clearcoat: 0.9,
+    reflectivity: 0.9,
+    envMapIntensity: 1.0,
     side: THREE.DoubleSide,
     depthWrite: false
   });
@@ -154,28 +172,32 @@ export function buildLabEnvironment(scene, renderer) {
     hvacDuct.position.set(0, 4.02, dz);
     scene.add(hvacDuct);
   }
-  const pipeMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.4, metalness: 0.6 });
+  const pipeMat = new THREE.MeshStandardMaterial({ color: 0x8f1f1f, roughness: 0.48, metalness: 0.52 });
   const firePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 24, 10), pipeMat);
   firePipe.rotation.z = Math.PI / 2;
   firePipe.position.set(0, 3.92, -0.8);
   scene.add(firePipe);
 
-  // Warm 4000K Recessed LED Troffers with brushed dark-aluminum ceiling frames
+  // Procedural Cleanroom Space-Frame Trusses & Routed Gas/Vacuum Manifold Conduits
+  buildProceduralOverheadInfrastructure(scene, steelMat, darkMetalMat);
+
+  // Instanced Warm 4000K Recessed LED Troffers (24 panels -> 2 draw calls!)
   const trofferMat = new THREE.MeshStandardMaterial({
-    color: 0xfef3c7,
-    emissive: 0xfde68a,
-    emissiveIntensity: 0.92
+    color: 0xe6dac4,
+    emissive: 0xead8b5,
+    emissiveIntensity: 0.56,
+    roughness: 0.72
   });
+  const trofferBezelBatch = new InstancedBatch(new THREE.BoxGeometry(1.78, 0.05, 0.73), darkMetalMat);
+  const trofferPanelBatch = new InstancedBatch(new THREE.BoxGeometry(1.68, 0.04, 0.64), trofferMat);
   for (const tx of [-9.0, -3.0, 3.0, 9.0]) {
     for (const tz of [-6.0, 0, 6.0]) {
-      const bezel = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.05, 0.73), darkMetalMat);
-      bezel.position.set(tx, 4.185, tz);
-      scene.add(bezel);
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.04, 0.64), trofferMat);
-      panel.position.set(tx, 4.172, tz);
-      scene.add(panel);
+      trofferBezelBatch.add([tx, 4.185, tz]);
+      trofferPanelBatch.add([tx, 4.172, tz]);
     }
   }
+  trofferBezelBatch.build(scene);
+  trofferPanelBatch.build(scene);
 
   // Walls (Room: X in [-13, 13], Z in [-10, 10], Y in [0, 4.2])
   const buildWall = (w, h, x, y, z, ry = 0) => {
@@ -240,36 +262,28 @@ export function buildLabEnvironment(scene, renderer) {
   corridorBackdrop.position.set(-15.8, 2.1, 0);
   scene.add(corridorBackdrop);
 
-  // Cleanroom observation corridor depth: LN2 Cryo-Dewar columns, collars, valve manifolds & light fins
+  // Cleanroom observation corridor depth: Instanced LN2 Cryo-Dewar columns, collars, valve manifolds & light fins
   const corridorGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-  const cryoFrostMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72, metalness: 0.1 });
+  const cryoFrostMat = new THREE.MeshStandardMaterial({ color: 0xbac4cf, roughness: 0.85, metalness: 0.08 });
+  const cPlinthB = new InstancedBatch(new THREE.CylinderGeometry(0.34, 0.36, 0.14, 20), darkMetalMat);
+  const cTankB = new InstancedBatch(new THREE.CylinderGeometry(0.28, 0.28, 2.35, 20), steelMat);
+  const cDomeB = new InstancedBatch(new THREE.SphereGeometry(0.28, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), cryoFrostMat);
+  const cCollarB = new InstancedBatch(new THREE.TorusGeometry(0.29, 0.022, 8, 20), darkMetalMat);
+  const cHaloB = new InstancedBatch(new THREE.TorusGeometry(0.295, 0.008, 6, 20), corridorGlowMat);
+  const cValveB = new InstancedBatch(new THREE.CylinderGeometry(0.055, 0.065, 0.28, 10), brassMat);
+  const cFinB = new InstancedBatch(new THREE.BoxGeometry(0.04, 3.6, 0.08), corridorGlowMat);
   for (const cz of [-6.2, -2.1, 2.1, 6.2]) {
-    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.14, 24), darkMetalMat);
-    plinth.position.set(-14.6, 0.07, cz);
-    scene.add(plinth);
-    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 2.35, 24), steelMat);
-    tank.position.set(-14.6, 1.32, cz);
-    scene.add(tank);
-    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), cryoFrostMat);
-    dome.position.set(-14.6, 2.49, cz);
-    scene.add(dome);
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.022, 10, 24), darkMetalMat);
-    collar.rotation.x = Math.PI / 2;
-    collar.position.set(-14.6, 2.18, cz);
-    scene.add(collar);
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.295, 0.008, 8, 24), corridorGlowMat);
-    halo.rotation.x = Math.PI / 2;
-    halo.position.set(-14.6, 1.95, cz);
-    scene.add(halo);
-    const neckValve = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.28, 12), brassMat);
-    neckValve.position.set(-14.6, 2.86, cz);
-    scene.add(neckValve);
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 3.6, 0.08), corridorGlowMat);
-    fin.position.set(-15.6, 2.1, cz);
-    scene.add(fin);
+    cPlinthB.add([-14.6, 0.07, cz]);
+    cTankB.add([-14.6, 1.32, cz]);
+    cDomeB.add([-14.6, 2.49, cz]);
+    cCollarB.add([-14.6, 2.18, cz], [Math.PI / 2, 0, 0]);
+    cHaloB.add([-14.6, 1.95, cz], [Math.PI / 2, 0, 0]);
+    cValveB.add([-14.6, 2.86, cz]);
+    cFinB.add([-15.6, 2.1, cz]);
   }
+  [cPlinthB, cTankB, cDomeB, cCollarB, cHaloB, cValveB, cFinB].forEach((b) => b.build(scene));
 
-  // Reference Wall Posters on Back Wall (subtle backlit cleanroom panels so charts read across entire lab!)
+  // Reference Wall Posters on Back Wall (subtle backlit cleanroom panels so charts read without glare)
   const pTableTex = createPeriodicTableTexture();
   const periodicPoster = new THREE.Mesh(
     new THREE.PlaneGeometry(3.0, 1.7),
@@ -277,8 +291,8 @@ export function buildLabEnvironment(scene, renderer) {
       map: pTableTex,
       emissive: 0xffffff,
       emissiveMap: pTableTex,
-      emissiveIntensity: 0.42,
-      roughness: 0.35
+      emissiveIntensity: 0.34,
+      roughness: 0.65
     })
   );
   periodicPoster.position.set(-5.8, 2.6, -9.92);
@@ -294,8 +308,8 @@ export function buildLabEnvironment(scene, renderer) {
       map: jeeTex,
       emissive: 0xffffff,
       emissiveMap: jeeTex,
-      emissiveIntensity: 0.42,
-      roughness: 0.35
+      emissiveIntensity: 0.34,
+      roughness: 0.65
     })
   );
   jeePoster.position.set(-2.0, 2.6, -9.92);
@@ -304,15 +318,22 @@ export function buildLabEnvironment(scene, renderer) {
   frame2.position.set(-2.0, 2.6, -9.94);
   scene.add(frame2);
 
-  // Modular Sci-Fi Lab Bench Builder (Epoxy worktop + Anodized Titanium Cabinetry + Toe-Kick LED + Lab Stools)
+  // Modular Sci-Fi Lab Bench Builder with GPU Instanced Cabinet Hardware & Stools
   const toeKickLedMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9 });
-  const stoolSeatMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.45, metalness: 0.2 });
+  const stoolSeatMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.56, metalness: 0.16 });
+  const handleBatch = new InstancedBatch(new THREE.BoxGeometry(0.18, 0.014, 0.032), steelMat);
+  const lowerHandleBatch = new InstancedBatch(new THREE.BoxGeometry(0.014, 0.14, 0.032), steelMat);
+  const doorBatch = new InstancedBatch(new THREE.BoxGeometry(1, 0.48, 0.025), cabinetWoodMat);
+  const drawerBatch = new InstancedBatch(new THREE.BoxGeometry(1, 0.17, 0.025), cabinetWoodMat);
+  const stoolSeatBatch = new InstancedBatch(new THREE.CylinderGeometry(0.18, 0.17, 0.055, 16), stoolSeatMat);
+  const stoolColBatch = new InstancedBatch(new THREE.CylinderGeometry(0.024, 0.028, 0.46, 10), steelMat);
+  const stoolRingBatch = new InstancedBatch(new THREE.TorusGeometry(0.14, 0.008, 6, 16), steelMat);
+  const stoolLegBatch = new InstancedBatch(new THREE.BoxGeometry(0.22, 0.022, 0.022), steelMat);
 
   const buildBench = (name, x, z, w, d) => {
     const grp = new THREE.Group();
     grp.position.set(x, 0, z);
 
-    // Recessed plinth toe-kick + subtle sci-fi blue floor underglow strip
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.09, d - 0.16), darkMetalMat);
     plinth.position.y = 0.045;
     grp.add(plinth);
@@ -332,7 +353,6 @@ export function buildLabEnvironment(scene, renderer) {
     top.receiveShadow = true;
     grp.add(top);
 
-    // Brushed steel marine-edge trim around epoxy benchtop
     const trim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.014, 0.016, d + 0.014), steelMat);
     trim.position.y = 0.876;
     grp.add(trim);
@@ -340,50 +360,25 @@ export function buildLabEnvironment(scene, renderer) {
     const bays = Math.max(2, Math.floor(w / 0.95));
     const bayW = (w - 0.18) / bays;
     for (let i = 0; i < bays; i++) {
-      const bx = -w / 2 + 0.09 + bayW * (i + 0.5);
+      const bx = x - w / 2 + 0.09 + bayW * (i + 0.5);
       for (const side of [-1, 1]) {
-        const zFace = side * ((d - 0.065) / 2);
-        const door = new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.06, 0.48, 0.025), cabinetWoodMat);
-        door.position.set(bx, 0.36, zFace);
-        grp.add(door);
-
-        const drawer = new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.06, 0.17, 0.025), cabinetWoodMat);
-        drawer.position.set(bx, 0.735, zFace);
-        grp.add(drawer);
-
-        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.014, 0.032), steelMat);
-        handle.position.set(bx, 0.735, zFace + side * 0.016);
-        grp.add(handle);
-
-        const lowerHandle = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.14, 0.032), steelMat);
-        lowerHandle.position.set(bx + bayW * 0.28, 0.48, zFace + side * 0.016);
-        grp.add(lowerHandle);
+        const zFace = z + side * ((d - 0.065) / 2);
+        doorBatch.add([bx, 0.36, zFace], null, [bayW - 0.06, 1, 1]);
+        drawerBatch.add([bx, 0.735, zFace], null, [bayW - 0.06, 1, 1]);
+        handleBatch.add([bx, 0.735, zFace + side * 0.016]);
+        lowerHandleBatch.add([bx + bayW * 0.28, 0.48, zFace + side * 0.016]);
       }
     }
 
-    // Add rolling stainless pneumatic lab stools along large islands
     if (w >= 6.0 && d >= 1.4) {
-      for (const [sx, sz] of [[-w * 0.28, d * 0.5 + 0.34], [w * 0.26, -d * 0.5 - 0.34]]) {
-        const stool = new THREE.Group();
-        stool.position.set(sx, 0, sz);
-        const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.17, 0.055, 18), stoolSeatMat);
-        seat.position.y = 0.58;
-        stool.add(seat);
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.46, 10), steelMat);
-        col.position.y = 0.34;
-        stool.add(col);
-        const footRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.008, 6, 18), steelMat);
-        footRing.rotation.x = Math.PI / 2;
-        footRing.position.y = 0.22;
-        stool.add(footRing);
+      for (const [sx, sz] of [[x - w * 0.28, z + d * 0.5 + 0.34], [x + w * 0.26, z - d * 0.5 - 0.34]]) {
+        stoolSeatBatch.add([sx, 0.58, sz]);
+        stoolColBatch.add([sx, 0.34, sz]);
+        stoolRingBatch.add([sx, 0.22, sz], [Math.PI / 2, 0, 0]);
         for (let l = 0; l < 5; l++) {
           const la = (l / 5) * Math.PI * 2;
-          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.022, 0.022), steelMat);
-          leg.rotation.y = la;
-          leg.position.set(Math.cos(la) * 0.1, 0.04, -Math.sin(la) * 0.1);
-          stool.add(leg);
+          stoolLegBatch.add([sx + Math.cos(la) * 0.1, 0.04, sz - Math.sin(la) * 0.1], [0, la, 0]);
         }
-        grp.add(stool);
       }
     }
 
@@ -457,6 +452,9 @@ export function buildLabEnvironment(scene, renderer) {
   // 5. Right Wet Sink & Wash Bench
   buildBench('Wet Sink Station', 12.35, -0.5, 1.15, 7.2);
 
+  // Flush all GPU-instanced cabinet hardware & pneumatic stools (~140+ draw calls -> 8 draw calls!)
+  [doorBatch, drawerBatch, handleBatch, lowerHandleBatch, stoolSeatBatch, stoolColBatch, stoolRingBatch, stoolLegBatch].forEach((b) => b.build(scene));
+
   // True 3D Countertop Drop-In Stainless Apron Sink (sits cleanly ON 0.933 so zero clipping with benchtop!)
   const sinkGroup = new THREE.Group();
   sinkGroup.position.set(12.3, 0.933, -0.5);
@@ -495,23 +493,21 @@ export function buildLabEnvironment(scene, renderer) {
   const pegTrough = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.025, 0.92), steelMat);
   pegTrough.position.set(12.89, 1.35, -0.5);
   scene.add(pegTrough);
+  const pegBatch = new InstancedBatch(new THREE.CylinderGeometry(0.006, 0.009, 0.13, 8), darkMetalMat);
   for (let r = 0; r < 3; r++) {
     for (let c = 0; c < 4; c++) {
-      const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.009, 0.13, 10), darkMetalMat);
-      peg.rotation.z = Math.PI / 3.2;
       const py = 1.5 + r * 0.2;
       const pz = -0.82 + c * 0.21;
-      peg.position.set(12.86, py, pz);
-      scene.add(peg);
-      // Hang clean drying glass flasks on selected pegs
+      pegBatch.add([12.86, py, pz], [0, 0, Math.PI / 3.2]);
       if ((r === 1 && (c === 1 || c === 2)) || (r === 2 && c === 0)) {
-        const dryFlask = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.11, 18), glassWindowMat);
+        const dryFlask = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.11, 16), glassWindowMat);
         dryFlask.rotation.z = -Math.PI * 0.72;
         dryFlask.position.set(12.82, py + 0.02, pz);
         scene.add(dryFlask);
       }
     }
   }
+  pegBatch.build(scene);
 
   const faucetGroup = new THREE.Group();
   faucetGroup.position.set(12.64, 1.058, -0.5);
@@ -846,7 +842,7 @@ export function buildLabEnvironment(scene, renderer) {
   carboy.position.set(2.05, 0, -9.35);
   const carboyBody = new THREE.Mesh(
     new THREE.CylinderGeometry(0.16, 0.16, 0.44, 16),
-    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0.78, roughness: 0.35 })
+    new THREE.MeshStandardMaterial({ color: 0xc2cbd4, transparent: true, opacity: 0.78, roughness: 0.62 })
   );
   carboyBody.position.y = 0.22;
   carboy.add(carboyBody);
@@ -965,23 +961,18 @@ export function buildLabEnvironment(scene, renderer) {
   pipStand.add(tipBox);
   scene.add(pipStand);
 
-  // 11. Structural Wall Pilasters / Sci-Fi Cyan Light Spine Columns (recessed flush with back/front wall so no bench clips)
+  // 11. Instanced Structural Wall Pilasters / Sci-Fi Cyan Light Spine Columns
   const pilasterGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  const pilasterBatch = new InstancedBatch(new THREE.BoxGeometry(0.3, 4.2, 0.14), darkMetalMat);
+  const pilasterGlowBatch = new InstancedBatch(new THREE.BoxGeometry(0.025, 3.8, 0.015), pilasterGlowMat);
   for (const px of [-9.0, -3.0, 3.0, 9.0]) {
-    const colBack = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.2, 0.14), darkMetalMat);
-    colBack.position.set(px, 2.1, -10.04);
-    scene.add(colBack);
-    const colBackGlow = new THREE.Mesh(new THREE.BoxGeometry(0.025, 3.8, 0.015), pilasterGlowMat);
-    colBackGlow.position.set(px, 2.1, -9.965);
-    scene.add(colBackGlow);
-
-    const colFront = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.2, 0.14), darkMetalMat);
-    colFront.position.set(px, 2.1, 10.04);
-    scene.add(colFront);
-    const colFrontGlow = new THREE.Mesh(new THREE.BoxGeometry(0.025, 3.8, 0.015), pilasterGlowMat);
-    colFrontGlow.position.set(px, 2.1, 9.965);
-    scene.add(colFrontGlow);
+    pilasterBatch.add([px, 2.1, -10.04]);
+    pilasterGlowBatch.add([px, 2.1, -9.965]);
+    pilasterBatch.add([px, 2.1, 10.04]);
+    pilasterGlowBatch.add([px, 2.1, 9.965]);
   }
+  pilasterBatch.build(scene);
+  pilasterGlowBatch.build(scene);
 
   // 12. Double Laboratory Entry Doors (Front Wall Z = +9.95)
   const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.45, 0.14), darkMetalMat);
@@ -1025,7 +1016,7 @@ export function buildLabEnvironment(scene, renderer) {
 
   const aidBox = new THREE.Mesh(
     new THREE.BoxGeometry(0.14, 0.44, 0.36),
-    new THREE.MeshStandardMaterial({ color: 0xf4f4f5, roughness: 0.35 })
+    new THREE.MeshStandardMaterial({ color: 0xc2cbd4, roughness: 0.65 })
   );
   aidBox.position.set(12.88, 1.52, 5.4);
   scene.add(aidBox);
@@ -1036,15 +1027,36 @@ export function buildLabEnvironment(scene, renderer) {
   crossV.position.set(12.88, 1.52, 5.4);
   scene.add(crossV);
 
+  // 15. Volumetric Light Shafts (Ceiling Troffers & Cleanroom Window God-Rays)
+  const volShafts = createVolumetricLightShafts(scene);
+
+  // 16. Analytical Bench Raymarched Holographic Containment Plasma Orb
+  const orbPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.088, 0.045, 20), darkMetalMat);
+  orbPedestal.position.set(-0.45, 0.956, -9.2);
+  scene.add(orbPedestal);
+  const orbCollar = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.005, 6, 20), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+  orbCollar.rotation.x = Math.PI / 2;
+  orbCollar.position.set(-0.45, 0.978, -9.2);
+  scene.add(orbCollar);
+  const plasmaOrb = createRaymarchedPlasmaOrb(0.095);
+  plasmaOrb.mesh.position.set(-0.45, 1.078, -9.2);
+  scene.add(plasmaOrb.mesh);
+
   return {
     colliders,
     placeSurfaces,
     interactables,
     benchRects,
+    keyLight,
     fumeHoodState,
     hoodStates,
     isAnyHoodActive: () => hoodStates.some((h) => h.fanOn),
     faucetState,
-    updateWallBoard
+    updateWallBoard,
+    setVolumetricVisible: (v) => volShafts.setVisible(v),
+    update: (_dt, time) => {
+      volShafts.update(time);
+      plasmaOrb.update(time);
+    }
   };
 }

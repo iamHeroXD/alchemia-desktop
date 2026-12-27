@@ -12,6 +12,7 @@ import {
   createDynamicLcd
 } from './textures.js';
 import { labAudio } from './audio.js';
+import { applySlopeMasking, createRaymarchedFlame } from './shaders.js';
 
 function tagEntity(obj, entity) {
   obj.traverse((child) => {
@@ -143,11 +144,14 @@ function getBottleGlassMat(type) {
 
 function getPorcelainMat() {
   if (!sharedPorcelainMat) {
-    sharedPorcelainMat = new THREE.MeshStandardMaterial({
-      color: 0xf8fafc,
-      roughness: 0.22,
-      metalness: 0.04
-    });
+    sharedPorcelainMat = applySlopeMasking(
+      new THREE.MeshStandardMaterial({
+        color: 0xc2cbd4,
+        roughness: 0.74,
+        metalness: 0.04
+      }),
+      { tintHex: 0xaab4bf, strength: 0.14, roughBoost: 0.1, scale: 6.0, sharpness: 2.2 }
+    );
   }
   return sharedPorcelainMat;
 }
@@ -632,10 +636,10 @@ export function createVessel(kind, position, labelOverride = null) {
 
       if (mixture.has('LuminolGlow', 2)) {
         liquidMat.emissive.setHex(0x0284c7);
-        liquidMat.emissiveIntensity = 1.6;
+        liquidMat.emissiveIntensity = 0.95;
       } else if (mixture.flashTimer > 0) {
         liquidMat.emissive.setHex(mixture.flashColor);
-        liquidMat.emissiveIntensity = 0.85;
+        liquidMat.emissiveIntensity = 0.65;
       } else {
         liquidMat.emissiveIntensity = 0;
       }
@@ -643,7 +647,7 @@ export function createVessel(kind, position, labelOverride = null) {
       const targetFoam = mixture.foamLevel > 0.1 ? mixture.foamLevel : 0;
       if (targetFoam > 0.05) {
         foamGroup.visible = true;
-        foamMat.color.setHex(mixture.precipitates.some((p) => p.formula === 'C(s)') ? 0x18181b : 0xf8fafc);
+        foamMat.color.setHex(mixture.precipitates.some((p) => p.formula === 'C(s)') ? 0x18181b : 0xcbd5df);
         for (const lobe of foamLobes) {
           const g = Math.max(0, Math.min(1, (_foamGrowth - lobe.userData.thresh) / 0.28));
           lobe.visible = g > 0.02;
@@ -977,38 +981,15 @@ export function createBunsenStation(position) {
   knob.position.set(0.035, 0.035, 0.01);
   root.add(knob);
 
-  const flameTex = createVolumetricFlameTexture();
-  const outerFlameMat = new THREE.SpriteMaterial({
-    map: flameTex,
-    color: 0x38bdf8,
-    transparent: true,
-    opacity: 0.88,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false
-  });
-  const outerFlame = new THREE.Sprite(outerFlameMat);
-  outerFlame.position.set(0, 0.195, 0.01);
-  outerFlame.scale.set(0.068, 0.135, 1);
-  outerFlame.visible = false;
-  root.add(outerFlame);
-
-  const innerFlameMat = new THREE.SpriteMaterial({
-    map: flameTex,
-    color: 0xe0f2fe,
-    transparent: true,
-    opacity: 0.96,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false
-  });
-  const innerFlame = new THREE.Sprite(innerFlameMat);
-  innerFlame.position.set(0, 0.174, 0.01);
-  innerFlame.scale.set(0.032, 0.068, 1);
-  innerFlame.visible = false;
-  root.add(innerFlame);
+  // Real GLSL SDF Raymarched Volumetric Bunsen Flame (zero sprite-popping from any angle!)
+  const rayFlame = createRaymarchedFlame(0.036, 0.145, 0x38bdf8);
+  rayFlame.mesh.position.set(0, 0.215, 0.01);
+  rayFlame.mesh.visible = false;
+  root.add(rayFlame.mesh);
 
   const flameGlow = new THREE.Mesh(
-    new THREE.SphereGeometry(0.044, 10, 10),
-    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false })
+    new THREE.SphereGeometry(0.04, 10, 10),
+    new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.14, blending: THREE.AdditiveBlending, depthWrite: false })
   );
   flameGlow.position.set(0, 0.185, 0.01);
   flameGlow.visible = false;
@@ -1016,7 +997,7 @@ export function createBunsenStation(position) {
 
   addContactShadow(root, 0.18, 0.22, 0.65);
 
-  const flameLight = new THREE.PointLight(0x38bdf8, 0, 2.4);
+  const flameLight = new THREE.PointLight(0x38bdf8, 0, 2.2);
   flameLight.position.set(0, 0.21, 0.01);
   root.add(flameLight);
 
@@ -1051,10 +1032,9 @@ export function createBunsenStation(position) {
         return;
       }
       station.isLit = !station.isLit;
-      outerFlame.visible = station.isLit;
-      innerFlame.visible = station.isLit;
+      rayFlame.mesh.visible = station.isLit;
       flameGlow.visible = station.isLit;
-      flameLight.intensity = station.isLit ? 2.6 : 0;
+      flameLight.intensity = station.isLit ? 1.55 : 0;
       knob.rotation.x += Math.PI / 2;
       if (station.isLit) {
         labAudio.playIgnite();
@@ -1069,9 +1049,8 @@ export function createBunsenStation(position) {
     update: (dt, time) => {
       if (station.loopFlameTimer > 0) station.loopFlameTimer -= dt;
       if (station.isLit) {
-        const flicker = 0.92 + Math.sin(time * 28) * 0.08 + Math.cos(time * 43) * 0.05;
-        outerFlame.scale.set(0.068 * (0.94 + Math.cos(time * 31) * 0.06), 0.135 * flicker, 1);
-        innerFlame.scale.set(0.032, 0.068 * (0.95 + Math.sin(time * 35) * 0.06), 1);
+        const flicker = 0.93 + Math.sin(time * 28) * 0.07 + Math.cos(time * 43) * 0.04;
+        rayFlame.update(time);
 
         let flameHex = 0x38bdf8;
         if (station.loopFlameTimer > 0) flameHex = station.loopFlameColor;
@@ -1080,12 +1059,11 @@ export function createBunsenStation(position) {
           const customFlame = slot.occupant.mixture.getFlameColorHex();
           if (customFlame) flameHex = customFlame;
         }
-        outerFlameMat.color.setHex(flameHex);
-        innerFlameMat.color.setHex(flameHex === 0x38bdf8 ? 0xe0f2fe : flameHex);
+        rayFlame.setColor(flameHex);
         flameGlow.material.color.setHex(flameHex);
         flameLight.color.setHex(flameHex);
-        flameLight.intensity = 2.5 * flicker;
-        gauzeGlowMat.opacity = 0.42 * flicker;
+        flameLight.intensity = 1.55 * flicker;
+        gauzeGlowMat.opacity = 0.36 * flicker;
       } else {
         gauzeGlowMat.opacity *= 0.92;
       }
@@ -1137,7 +1115,10 @@ export function createHotplate(position) {
     dials.push(dial);
   }
 
-  const plateMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, emissive: 0xff3b00, emissiveIntensity: 0, roughness: 0.25 });
+  const plateMat = applySlopeMasking(
+    new THREE.MeshStandardMaterial({ color: 0xbcc6d1, emissive: 0xff3b00, emissiveIntensity: 0, roughness: 0.72, metalness: 0.04 }),
+    { tintHex: 0xa2adb8, strength: 0.14, roughBoost: 0.1, scale: 6.5 }
+  );
   const ceramicPlate = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.014, 0.19), plateMat);
   ceramicPlate.position.set(0, 0.086, -0.025);
   root.add(ceramicPlate);
@@ -1230,7 +1211,7 @@ export function createAnalyticalBalance(position) {
 
   const body = new THREE.Mesh(
     createRoundedBoxGeo(0.28, 0.08, 0.34, 0.016),
-    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.26, metalness: 0.22 })
+    new THREE.MeshStandardMaterial({ color: 0xbac4ce, roughness: 0.64, metalness: 0.14 })
   );
   body.position.y = 0.04;
   body.castShadow = true;
@@ -1593,7 +1574,7 @@ export function createSpectrophotometer(position) {
 
   const chassis = new THREE.Mesh(
     createRoundedBoxGeo(0.46, 0.15, 0.34, 0.022),
-    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.26, metalness: 0.2 })
+    new THREE.MeshStandardMaterial({ color: 0xb8c2cc, roughness: 0.64, metalness: 0.14 })
   );
   chassis.position.y = 0.075;
   chassis.castShadow = true;
@@ -1788,7 +1769,7 @@ export function createCentrifuge(position) {
 
   const base = new THREE.Mesh(
     new THREE.CylinderGeometry(0.145, 0.16, 0.17, 22),
-    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.2 })
+    new THREE.MeshStandardMaterial({ color: 0xb6c0cb, roughness: 0.68, metalness: 0.14 })
   );
   base.position.y = 0.085;
   base.castShadow = true;
@@ -2011,7 +1992,10 @@ export function createTitrationStand(position, titrantId = 'NaOH', onReaction = 
 
   const whiteBase = new THREE.Mesh(
     createRoundedBoxGeo(0.24, 0.02, 0.28, 0.012),
-    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.32, metalness: 0.15 })
+    applySlopeMasking(
+      new THREE.MeshStandardMaterial({ color: 0xb6c0cb, roughness: 0.72, metalness: 0.08 }),
+      { tintHex: 0x9aa6b2, strength: 0.15, roughBoost: 0.1, scale: 5.5 }
+    )
   );
   whiteBase.position.y = 0.01;
   whiteBase.castShadow = true;
@@ -2020,7 +2004,7 @@ export function createTitrationStand(position, titrantId = 'NaOH', onReaction = 
   // Ceramic high-contrast endpoint detection tile + PTFE pad
   const whiteTile = new THREE.Mesh(
     createRoundedBoxGeo(0.16, 0.006, 0.16, 0.008),
-    new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.18 })
+    new THREE.MeshStandardMaterial({ color: 0xc5ced7, roughness: 0.68, metalness: 0.02 })
   );
   whiteTile.position.set(0, 0.022, 0.01);
   root.add(whiteTile);
@@ -2593,7 +2577,7 @@ export function createVacuumFilter(position) {
 
   const filterDisk = new THREE.Mesh(
     new THREE.CylinderGeometry(0.038, 0.038, 0.003, 18),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 })
+    new THREE.MeshStandardMaterial({ color: 0xc2cbd4, roughness: 0.92 })
   );
   filterDisk.position.set(0, 0.233, 0);
   root.add(filterDisk);
@@ -2638,7 +2622,7 @@ export function createMicroscope(position) {
   root.position.copy(position);
   addContactShadow(root, 0.14, 0.18, 0.62);
 
-  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.22, metalness: 0.24 });
+  const bodyMat = new THREE.MeshStandardMaterial({ color: 0xbac4ce, roughness: 0.62, metalness: 0.12 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.32, metalness: 0.45 });
   const steel = makeSteelMat(0xcbd5e1, 0.18);
 
@@ -2792,7 +2776,7 @@ export function createHplcStack(position) {
   root.position.copy(position);
   addContactShadow(root, 0.25, 0.22, 0.68);
 
-  const chassisMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.28, metalness: 0.2 });
+  const chassisMat = new THREE.MeshStandardMaterial({ color: 0xbac4ce, roughness: 0.64, metalness: 0.12 });
   const trimMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.32, metalness: 0.48 });
   const moduleTitles = [
     ['PUMP-A // BINARY', '240 BAR • 1.2 mL/min'],
@@ -2904,7 +2888,7 @@ export function createIncubator(position) {
   const root = new THREE.Group();
   root.position.copy(position);
 
-  const shellMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.32, metalness: 0.45 });
+  const shellMat = new THREE.MeshStandardMaterial({ color: 0xb8c2cc, roughness: 0.62, metalness: 0.28 });
   const darkMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.35 });
 
   // Chamber beveled outer shell with glazed window front, stainless door handle & gasket frame
