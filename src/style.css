@@ -72,10 +72,10 @@ html, body {
 .qs-btn:hover { border-color: var(--white); background: var(--surface-2); }
 .qs-btn.active { border-color: var(--red-bright); background: rgba(220, 38, 38, 0.16); color: var(--white); }
 
-.overlay-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.overlay-actions { display: flex; gap: 8px; flex-wrap: nowrap; align-items: center; }
 .btn-primary, .btn-secondary {
-  border: none; border-radius: 5px; padding: 11px 22px; font-size: 13px; font-weight: 800;
-  letter-spacing: 0.8px; cursor: pointer; transition: background 0.14s ease, transform 0.1s ease;
+  border: none; border-radius: 5px; padding: 10px 16px; font-size: 12px; font-weight: 800;
+  letter-spacing: 0.6px; cursor: pointer; transition: background 0.14s ease, transform 0.1s ease; white-space: nowrap;
 }
 .btn-primary { background: var(--red); color: var(--white); }
 .btn-primary:hover { background: var(--red-bright); transform: translateY(-1px); }

@@ -471,6 +471,79 @@ function renderBook() {
     b.classList.toggle('active', b.dataset.tab === String(activeTab));
   });
 
+  if (activeTab === 'flowchart') {
+    leftFolioEl.textContent = 'CATION GROUP ANALYSIS (GROUPS 0 – VI)';
+    rightFolioEl.textContent = 'ANION PRELIMINARY TESTS';
+    leftEl.innerHTML = `<svg viewBox="0 0 380 340" style="width:100%;height:auto;font-family:Segoe UI,sans-serif;font-size:11px;">
+      <rect x="10" y="10" width="360" height="36" rx="6" fill="#0f172a"/><text x="190" y="32" fill="#38bdf8" text-anchor="middle" font-weight="bold">Gr 0: NH₄⁺ → NaOH + Δ → NH₃↑ (Nessler Brown)</text>
+      <rect x="10" y="56" width="360" height="36" rx="6" fill="#1e293b"/><text x="190" y="78" fill="#f8fafc" text-anchor="middle" font-weight="bold">Gr I: Pb²⁺ → Dil. HCl → White PbCl₂↓ (KI Golden Rain)</text>
+      <rect x="10" y="102" width="360" height="36" rx="6" fill="#0f172a"/><text x="190" y="124" fill="#34d399" text-anchor="middle" font-weight="bold">Gr II: Cu²⁺ → H₂S in HCl → Black CuS↓ (+NH₃ Blue)</text>
+      <rect x="10" y="148" width="360" height="36" rx="6" fill="#1e293b"/><text x="190" y="170" fill="#fbbf24" text-anchor="middle" font-weight="bold">Gr III: Fe³⁺/Al³⁺ → NH₄Cl+NH₄OH (Fe³⁺ KSCN Red)</text>
+      <rect x="10" y="194" width="360" height="36" rx="6" fill="#0f172a"/><text x="190" y="216" fill="#c084fc" text-anchor="middle" font-weight="bold">Gr IV: Zn²⁺/Ni²⁺/Co²⁺ → H₂S in NH₄OH</text>
+      <rect x="10" y="240" width="360" height="36" rx="6" fill="#1e293b"/><text x="190" y="262" fill="#fb7185" text-anchor="middle" font-weight="bold">Gr V: Ba²⁺/Sr²⁺/Ca²⁺ → (NH₄)₂CO₃ (Flame Test)</text>
+      <rect x="10" y="286" width="360" height="36" rx="6" fill="#0f172a"/><text x="190" y="308" fill="#cbd5e1" text-anchor="middle" font-weight="bold">Gr VI: Mg²⁺ → White MgNH₄PO₄↓</text>
+    </svg>`;
+    rightEl.innerHTML = `<svg viewBox="0 0 380 320" style="width:100%;height:auto;font-family:Segoe UI,sans-serif;font-size:11px;">
+      <rect x="10" y="10" width="360" height="44" rx="6" fill="#1e293b"/><text x="190" y="29" fill="#38bdf8" text-anchor="middle" font-weight="bold">Dil. H₂SO₄ Group</text><text x="190" y="45" fill="#e2e8f0" text-anchor="middle">CO₃²⁻ (CO₂↑) • S²⁻ (H₂S↑) • SO₃²⁻ (SO₂↑) • NO₂⁻ (NO₂↑)</text>
+      <rect x="10" y="70" width="360" height="44" rx="6" fill="#0f172a"/><text x="190" y="89" fill="#f97316" text-anchor="middle" font-weight="bold">Conc. H₂SO₄ Group</text><text x="190" y="105" fill="#e2e8f0" text-anchor="middle">Cl⁻ (HCl↑) • Br⁻ (Red Br₂↑) • I⁻ (Violet I₂↑) • NO₃⁻ (Brown Ring)</text>
+      <rect x="10" y="130" width="360" height="44" rx="6" fill="#1e293b"/><text x="190" y="149" fill="#34d399" text-anchor="middle" font-weight="bold">Independent Tests</text><text x="190" y="165" fill="#e2e8f0" text-anchor="middle">SO₄²⁻ + BaCl₂ → White BaSO₄↓ (insol. HCl)</text>
+      <rect x="10" y="190" width="360" height="52" rx="6" fill="#450a0a"/><text x="190" y="210" fill="#fca5a5" text-anchor="middle" font-weight="bold">Flame Colors Quick Key</text><text x="190" y="229" fill="#f8fafc" text-anchor="middle">Li⁺/Sr²⁺ Crimson • Na⁺ Gold • K⁺ Lilac • Ba²⁺ Green • Cu²⁺ Emerald</text>
+    </svg>`;
+    return;
+  }
+
+  if (activeTab === 'quiz') {
+    const pool = fcMissedOnly ? FLASHCARDS.filter((c) => missedSet.has(c.id)) : FLASHCARDS;
+    if (pool.length === 0) {
+      leftFolioEl.textContent = 'SPACED REPETITION DRILL';
+      rightFolioEl.textContent = 'MISTAKE NOTEBOOK EMPTY';
+      leftEl.innerHTML = `<div class="proto-title">Zero Missed Cards!</div><div class="proto-desc">You cleared every missed flashcard.</div><button id="btn-fc-all" class="j-btn primary">Practice All Flashcards</button>`;
+      rightEl.innerHTML = `<div class="proto-desc">Keep testing yourself using Mystery Salt [?] or Smart Glasses QUIZ mode [Y].</div>`;
+      document.getElementById('btn-fc-all')?.addEventListener('click', () => { fcMissedOnly = false; fcIndex = 0; renderBook(); });
+      return;
+    }
+    fcIndex = fcIndex % pool.length;
+    const card = pool[fcIndex];
+    leftFolioEl.textContent = `FLASHCARD ${fcIndex + 1} / ${pool.length}`;
+    rightFolioEl.textContent = `MISTAKE NOTEBOOK (${missedSet.size} SAVED)`;
+    leftEl.innerHTML = `
+      <div style="display:flex;gap:6px;margin-bottom:10px;">
+        <button id="btn-fc-toggle" class="j-btn">${fcMissedOnly ? 'Show All Cards' : `Drill Missed Only (${missedSet.size})`}</button>
+        <button id="btn-fc-next" class="j-btn">Skip / Next →</button>
+      </div>
+      <div class="proto-title">${card.q}</div>
+      <div id="fc-opts" style="display:grid;gap:7px;margin-top:10px;"></div>
+    `;
+    rightEl.innerHTML = `<div class="proto-title">Study Tip</div><div class="proto-desc">${missedSet.has(card.id) ? 'This card is flagged in your Mistake Notebook — get it right to clear it!' : 'Answering wrong automatically saves the question for revision.'}<br/><br/><b>Quick Reference:</b> Open the <b>Flowcharts</b> tab anytime for Cation &amp; Anion analysis groups.</div>`;
+    document.getElementById('btn-fc-toggle')?.addEventListener('click', () => { fcMissedOnly = !fcMissedOnly; fcIndex = 0; renderBook(); });
+    document.getElementById('btn-fc-next')?.addEventListener('click', () => { fcIndex++; renderBook(); });
+    const optsEl = document.getElementById('fc-opts');
+    card.opts.forEach((txt, oi) => {
+      const ob = document.createElement('button');
+      ob.className = 'j-btn';
+      ob.style.textAlign = 'left';
+      ob.textContent = `${String.fromCharCode(65 + oi)}. ${txt}`;
+      ob.addEventListener('click', () => {
+        if (oi === card.ans) {
+          missedSet.delete(card.id);
+          localStorage.setItem('alchemia_missed_fc', JSON.stringify([...missedSet]));
+          player.xp += 15;
+          localStorage.setItem('alchemia_xp', String(player.xp));
+          player._updateRankHud();
+          player.notify(`Correct! ${card.note} (+15 XP)`, 'ach');
+          fcIndex++;
+        } else {
+          missedSet.add(card.id);
+          localStorage.setItem('alchemia_missed_fc', JSON.stringify([...missedSet]));
+          player.notify(`Saved to Mistake Notebook! Hint: ${card.note}`, 'warn');
+        }
+        renderBook();
+      });
+      optsEl?.appendChild(ob);
+    });
+    return;
+  }
+
   if (activeTab === 'catalog') {
     leftFolioEl.textContent = `REACTION ENCYCLOPEDIA (${REACTION_CATALOG.length} REACTIONS)`;
     rightFolioEl.textContent = 'REACTION MECHANISM & NOTES';
@@ -527,28 +600,70 @@ function renderBook() {
       renderBook();
     });
 
-    const vivaQuestions = [
-      ['Why add dilute HCl/Fe²⁺ + H₂SO₄ in Brown Ring Test?', 'Reduces NO₃⁻ to NO forming [Fe(H₂O)₅(NO)]²⁺', true],
-      ['Why must Na/K + H₂O run inside an active Fume Hood?', 'Generates explosive H₂↑ gas and caustic alkali mist', true]
-    ];
-    const viva = vivaQuestions[activeMystery.id.length % vivaQuestions.length];
+    const VIVA_BANK = {
+      default: [
+        {
+          q: 'Why does the Brown Ring Test require conc. H₂SO₄ poured slowly down the test-tube side?',
+          opts: ['To form a distinct dense acid interface hosting [Fe(H₂O)₅(NO)]²⁺', 'To precipitate BaSO₄ quickly', 'To cool the water below 0 °C', 'To neutralize NaOH'],
+          ans: 0
+        },
+        {
+          q: 'Why must metallic Na or K + H₂O run inside an active chemical Fume Hood?',
+          opts: ['It releases explosive H₂↑ gas and caustic alkali mist', 'It absorbs atmospheric nitrogen', 'It freezes the beaker glass', 'It forms harmless CO₂ bubbles'],
+          ans: 0
+        },
+        {
+          q: 'What confirms chloride ions (Cl⁻) after adding AgNO₃ + dilute HNO₃?',
+          opts: ['Curdy white AgCl↓ soluble in excess NH₄OH', 'Yellow precipitate insoluble in NH₄OH', 'Crimson flame test', 'Instant blue chemiluminescence'],
+          ans: 0
+        },
+        {
+          q: 'Which flame color confirms Potassium (K⁺) ions on a clean Platinum wire loop?',
+          opts: ['Lilac / Pale Violet', 'Golden Yellow', 'Apple Green', 'Brick Red'],
+          ans: 0
+        }
+      ]
+    };
+    const vivaList = VIVA_BANK.default;
+    const vivaIdx = activeMystery.id.charCodeAt(0) % vivaList.length;
+    const viva = vivaList[vivaIdx];
+    const vivaKey = `viva_${activeMystery.id}`;
+    const vivaDone = Boolean(window._solvedVivas?.has(vivaKey));
 
     rightEl.innerHTML = `
       <div class="proto-title">${mysteryBeaker.mixture.mysteryTag ? activeMystery.label : 'No Active Sample Yet'}</div>
       <div class="proto-eq">${mysteryBeaker.mixture.mysteryTag ? (examMode ? 'EXAM MODE: Hints Locked! Test physically with reagents.' : `Hint: ${activeMystery.hint}`) : 'Click "Dispense Mystery Salt" on the left page to begin!'}</div>
+      <div style="font-size:11px;color:#52525b;margin-bottom:8px;font-family:var(--mono);">Rubric: Salt ID (+45/+80 XP) • Group Reagent • Confirmatory • Viva MCQ (+25 XP once)</div>
       <div class="proto-desc">1. Select the matching Salt Identity:</div>
       <div class="quiz-grid" id="quiz-grid"></div>
       <div class="calc-card" style="margin-top:12px;">
-        <div class="calc-title">CBSE / JEE Viva Oral Check (+25 Bonus XP)</div>
-        <div style="font-size:12px;color:#27272a;margin-bottom:6px;"><b>Q:</b> ${viva[0]}</div>
-        <button id="btn-viva-ans" class="j-btn primary">${viva[1]}</button>
+        <div class="calc-title">CBSE / JEE Viva MCQ ${vivaDone ? '(Completed ✓)' : '(+25 XP one-time)'}</div>
+        <div style="font-size:12px;color:#27272a;margin-bottom:8px;"><b>Q:</b> ${viva.q}</div>
+        <div id="viva-opts" style="display:grid;gap:5px;"></div>
       </div>
     `;
-    document.getElementById('btn-viva-ans')?.addEventListener('click', () => {
-      player.xp += 25;
-      localStorage.setItem('alchemia_xp', String(player.xp));
-      player._updateRankHud();
-      player.notify('Viva Check Passed (+25 XP)!', 'ach');
+    const vivaOptsEl = document.getElementById('viva-opts');
+    viva.opts.forEach((optTxt, oi) => {
+      const ob = document.createElement('button');
+      ob.className = 'j-btn';
+      ob.style.textAlign = 'left';
+      ob.textContent = `${String.fromCharCode(65 + oi)}. ${optTxt}`;
+      ob.disabled = vivaDone;
+      ob.addEventListener('click', () => {
+        if (!window._solvedVivas) window._solvedVivas = new Set();
+        if (window._solvedVivas.has(vivaKey)) return;
+        if (oi === viva.ans) {
+          window._solvedVivas.add(vivaKey);
+          player.xp += 25;
+          localStorage.setItem('alchemia_xp', String(player.xp));
+          player._updateRankHud();
+          player.notify('Viva MCQ Correct (+25 XP)!', 'ach');
+          renderBook();
+        } else {
+          player.notify('Not quite — review the confirmatory reagent & try again!', 'warn');
+        }
+      });
+      vivaOptsEl?.appendChild(ob);
     });
     const grid = document.getElementById('quiz-grid');
     MYSTERY_SALTS.forEach((ms) => {
@@ -637,26 +752,39 @@ function renderBook() {
         name: v.name,
         components: { ...v.mixture.components },
         solidGrams: { ...v.mixture.solidGrams },
-        temp: v.mixture.temperature
+        precipitates: v.mixture.precipitates.map((p) => ({ ...p })),
+        silverMirror: v.mixture.silverMirror,
+        foamLevel: v.mixture.foamLevel,
+        mysteryTag: v.mixture.mysteryTag,
+        temp: v.mixture.temperature,
+        pos: [v.mesh.position.x, v.mesh.position.y, v.mesh.position.z]
       }));
-      localStorage.setItem('alchemia_workspace_v1', JSON.stringify(data));
-      player.notify(`Saved lab workspace (${data.length} vessels) to local storage.`, 'ach');
+      localStorage.setItem('alchemia_workspace_v2', JSON.stringify(data));
+      player.notify(`Saved full lab workspace (${data.length} vessels + precipitates)!`, 'ach');
     });
     document.getElementById('btn-load-ws')?.addEventListener('click', () => {
       try {
-        const raw = localStorage.getItem('alchemia_workspace_v1');
+        const raw = localStorage.getItem('alchemia_workspace_v2') || localStorage.getItem('alchemia_workspace_v1');
         if (!raw) { player.notify('No saved workspace found yet.', 'warn'); return; }
         const data = JSON.parse(raw);
+        destruction.restoreAll();
         vessels.forEach((v, i) => {
           if (!data[i]) return;
           v.mixture.clear();
           v.mixture.components = { ...(data[i].components || {}) };
           v.mixture.solidGrams = { ...(data[i].solidGrams || {}) };
+          v.mixture.precipitates = Array.isArray(data[i].precipitates) ? data[i].precipitates.map((p) => ({ ...p })) : [];
+          v.mixture.silverMirror = data[i].silverMirror || 0;
+          v.mixture.foamLevel = data[i].foamLevel || 0;
+          v.mixture.mysteryTag = data[i].mysteryTag || null;
           v.mixture.temperature = data[i].temp || 22.0;
+          if (Array.isArray(data[i].pos) && data[i].pos.length === 3 && !v.placedSlot) {
+            v.mesh.position.set(data[i].pos[0], data[i].pos[1], data[i].pos[2]);
+          }
           v.mixture.recomputeVisuals();
           v.updateVisuals();
         });
-        player.notify('Loaded saved lab workspace!', 'ach');
+        player.notify('Loaded full lab workspace (reagents, precipitates, mirrors & temps)!', 'ach');
       } catch {
         player.notify('Failed to load workspace data.', 'warn');
       }
@@ -843,9 +971,10 @@ function renderBook() {
     <div class="proto-eq">${selectedExp.equation}</div>
     ${reqPills ? `<div class="proto-needs">${reqPills}</div>` : ''}
     <div class="proto-desc">${checklistHtml || selectedExp.steps}<br/><span style="color:#52525b;font-size:12px;">${selectedExp.steps}</span></div>
-    <div class="proto-actions">
+    <div class="proto-actions" style="flex-wrap:wrap;gap:6px;">
       <button id="btn-track-ar" class="btn-ar-guide">GUIDE ME WITH AI SMART GLASSES</button>
-      <button id="btn-jump-ar" class="btn-ar-jump">TELEPORT TO FIRST REAGENT &amp; START</button>
+      <button id="btn-jump-ar" class="btn-ar-jump">TELEPORT TO FIRST REAGENT</button>
+      <button id="btn-bring-reagents" class="j-btn">Bring Needed Reagents to Island</button>
     </div>
   `;
   document.getElementById('btn-track-ar').addEventListener('click', () => {
@@ -857,7 +986,36 @@ function renderBook() {
     player.pinBookAndPlay();
     player.teleportNearTarget(player.arTargetEntity);
   });
+  document.getElementById('btn-bring-reagents')?.addEventListener('click', () => {
+    const needed = [...new Set((selectedExp.arSteps || []).map((s) => s.targetReagent).filter(Boolean))];
+    let placed = 0;
+    needed.forEach((rid, idx) => {
+      const bot = entities.find((e) => e.type === 'bottle' && e.reagentId === rid);
+      if (bot?.mesh) {
+        bot.placedSlot = null;
+        bot.mesh.position.set(-1.1 + idx * 0.22, 0.933, 0.34);
+        bot.mesh.visible = true;
+        placed++;
+      }
+    });
+    player.startGuidedExperiment(selectedExp);
+    player.pinBookAndPlay();
+    player.teleportTo(-0.4, 2.05, 0);
+    player.notify(`Staged ${placed} reagent bottle(s) on Synthesis Island for ${selectedExp.title}!`, 'ach');
+  });
 }
+
+const FLASHCARDS = [
+  { id: 'fc1', q: 'Which reagent confirms Fe³⁺ with a blood-red complex?', opts: ['KSCN', 'BaCl₂', 'AgNO₃', 'CaCl₂'], ans: 0, note: 'Fe³⁺ + SCN⁻ → [Fe(SCN)]²⁺ (intense blood red).' },
+  { id: 'fc2', q: 'What precipitate forms when Pb²⁺ reacts with KI?', opts: ['White PbCl₂', 'Golden Yellow PbI₂', 'Blue Cu(OH)₂', 'Black CuS'], ans: 1, note: 'Hot saturated PbI₂ recrystallizes as "Golden Rain".' },
+  { id: 'fc3', q: 'Color of [Cu(NH₃)₄]²⁺ deep coordination complex?', opts: ['Pale Pink', 'Royal Sapphire Blue', 'Crimson', 'Colorless'], ans: 1, note: 'Excess NH₄OH dissolves pale blue Cu(OH)₂ into deep royal blue.' },
+  { id: 'fc4', q: 'Which anion produces brown NO₂ fumes with conc. H₂SO₄ + Cu turnings?', opts: ['NO₃⁻', 'SO₄²⁻', 'Cl⁻', 'CO₃²⁻'], ans: 0, note: 'Nitrate salts evolve choking reddish-brown NO₂ gas.' },
+  { id: 'fc5', q: 'Flame test color of Strontium (Sr²⁺)?', opts: ['Apple Green', 'Golden Yellow', 'Crimson Red', 'Lilac'], ans: 2, note: 'Sr²⁺ = Crimson, Ba²⁺ = Apple Green, K⁺ = Lilac, Na⁺ = Golden.' },
+  { id: 'fc6', q: 'What causes the pink → electric blue shift in CoCl₂ + HCl?', opts: ['Le Chatelier [CoCl₄]²⁻ shift', 'Oxidation to Co⁴⁺', 'Hydrogen evolution', 'Precipitation of AgCl'], ans: 0, note: 'Excess Cl⁻ drives tetrahedral blue [CoCl₄]²⁻ formation.' }
+];
+let fcIndex = 0;
+let fcMissedOnly = false;
+let missedSet = new Set(JSON.parse(localStorage.getItem('alchemia_missed_fc') || '[]'));
 
 // Build Book Tabs
 EXPERIMENT_CATEGORIES.forEach((cat, idx) => {
@@ -871,6 +1029,8 @@ EXPERIMENT_CATEGORIES.forEach((cat, idx) => {
 
 [
   ['catalog', 'All Reactions'],
+  ['flowchart', 'Flowcharts'],
+  ['quiz', 'Quiz & Drill'],
   ['calc', 'Chem Calc'],
   ['mystery', 'Mystery [?]'],
   ['journal', 'Journal'],
@@ -1134,6 +1294,7 @@ window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   if (e.code === 'KeyO') toggleSlowMo();
   else if (e.code === 'KeyP') takePhotoMode();
+  else if (e.code === 'KeyY') player?.cycleVisorMode?.();
   else if (e.shiftKey && e.code === 'KeyQ' && player?.aimedEntity?.type === 'vessel') {
     player.aimedEntity.mixture.clear();
     player.aimedEntity.updateVisuals();

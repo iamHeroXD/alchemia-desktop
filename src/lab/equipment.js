@@ -767,6 +767,16 @@ export function createVessel(kind, position, labelOverride = null) {
   return vessel;
 }
 
+const capMatCache = new Map();
+function getBottleCapMat(colorHex) {
+  if (!capMatCache.has(colorHex)) {
+    capMatCache.set(colorHex, new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.42 }));
+  }
+  return capMatCache.get(colorHex);
+}
+let sharedDropperBulbMat = null;
+let sharedBottleCollarMat = null;
+
 export function createReagentBottle(reagentId, position) {
   const reagent = REAGENTS[reagentId];
   const root = new THREE.Group();
@@ -800,7 +810,8 @@ export function createReagentBottle(reagentId, position) {
   const bodyMesh = new THREE.Mesh(geos.body, getBottleGlassMat(reagent.bottleType));
   root.add(bodyMesh);
 
-  const collarMesh = new THREE.Mesh(geos.collar, makeSteelMat(0x94a3b8, 0.4));
+  if (!sharedBottleCollarMat) sharedBottleCollarMat = makeSteelMat(0x94a3b8, 0.4);
+  const collarMesh = new THREE.Mesh(geos.collar, sharedBottleCollarMat);
   collarMesh.rotation.x = Math.PI / 2;
   collarMesh.position.y = h * 0.85;
   root.add(collarMesh);
@@ -829,15 +840,13 @@ export function createReagentBottle(reagentId, position) {
       : reagent.kind === 'organic'
       ? 0x0369a1
       : 0x18181b;
-  const capMesh = new THREE.Mesh(geos.cap, new THREE.MeshStandardMaterial({ color: capColor, roughness: 0.35 }));
+  const capMesh = new THREE.Mesh(geos.cap, getBottleCapMat(capColor));
   capMesh.position.y = h + 0.01;
   root.add(capMesh);
 
   if (isDropper) {
-    const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.011, 8, 8),
-      new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 })
-    );
+    if (!sharedDropperBulbMat) sharedDropperBulbMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.6 });
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 8), sharedDropperBulbMat);
     bulb.position.y = h + 0.03;
     root.add(bulb);
   }

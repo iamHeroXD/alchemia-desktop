@@ -850,6 +850,76 @@ export class ChemicalMixture {
       notify('CARBON SERPENT: C₁₂H₂₂O₁₁ + H₂SO₄ → 12 C(s) Foam + Steam!', 'warn', 'energetic_blast');
     }
 
+    // 30. Silver Christmas Tree Displacement (AgNO3 + CuTurnings)
+    if (!this.completedReactions.has('ag_tree') && this.has('AgNO3', 2) && (this.solidGrams.CuTurnings || 0) > 0.1) {
+      this.completedReactions.add('ag_tree');
+      this.consume('AgNO3', Math.min(this.components.AgNO3, 10));
+      this.components.CuSO4 = (this.components.CuSO4 || 0) + 12;
+      this.flashTimer = 2.6; this.flashColor = 0x93c5fd;
+      this.silverMirror = Math.max(this.silverMirror, 0.55);
+      this.addPrecipitate('Silver Needles', 'Ag(s)', 0xd8dee6, 1.8);
+      this.emitVfx('crystals', 0xe2e8f0, 14);
+      notify('SILVER TREE: 2 AgNO₃ + Cu → Cu(NO₃)₂(Blue) + 2 Ag↓ Metallic Crystals!');
+    }
+
+    // 31. Purple Permanganate Magic Eraser (KMnO4 + H2O2 + H2SO4)
+    if (!this.completedReactions.has('kmno4_erase') && this.has('KMnO4', 1) && this.has('H2O2', 2) && this.hasAny(['H2SO4', 'HCl'], 1)) {
+      this.completedReactions.add('kmno4_erase');
+      const amt = this.components.KMnO4;
+      this.consume('KMnO4', amt);
+      this.consume('H2O2', Math.min(this.components.H2O2, 6));
+      this.components.H2O = (this.components.H2O || 0) + amt * 1.4;
+      this.bubbleRate = 1.0; this.steamRate = 0.45;
+      this.flashTimer = 2.0; this.flashColor = 0xe879f9;
+      this.emitVfx('vaporPlume', 0xf1f5f9, 1);
+      notify('MAGIC ERASER: 2 KMnO₄ + 5 H₂O₂ + 3 H₂SO₄ → Colorless Mn²⁺ + 5 O₂↑!');
+    }
+
+    // 32. Emerald Copper Chloride Redox (CuSO4/CuCl2 + HCl + AlPowder)
+    if (!this.completedReactions.has('cu_al_emerald') && this.hasAny(['CuSO4', 'CuCl2'], 2) && this.has('HCl', 2) && (this.solidGrams.AlPowder || 0) > 0.1) {
+      this.completedReactions.add('cu_al_emerald');
+      delete this.solidGrams.AlPowder; delete this.components.AlPowder;
+      this.components.CuCl2 = (this.components.CuCl2 || 0) + 14;
+      this.temperature = Math.min(82, this.temperature + 26);
+      this.bubbleRate = 0.95; this.steamRate = 0.65;
+      this.flashTimer = 3.2; this.flashColor = 0x10b981;
+      this.addPrecipitate('Spongy Copper', 'Cu(s)', 0xb45309, 1.5);
+      this.emitVfx('coloredFire', 0x10b981, 1);
+      notify('EMERALD COMPLEX: 2 Al + 3 CuCl₂ → 2 AlCl₃ + 3 Cu↓ (Emerald Glow + H₂↑)!');
+    }
+
+    // 33. Nickel-Ammonia Sapphire Complex (NiSO4 + NH3)
+    if (!this.completedReactions.has('ni_nh3_complex') && this.has('NiSO4', 2) && this.has('NH3', 2)) {
+      this.completedReactions.add('ni_nh3_complex');
+      this.consume('NiSO4', Math.min(this.components.NiSO4, 8));
+      this.components.CuSO4 = (this.components.CuSO4 || 0) + 10;
+      this.flashTimer = 2.4; this.flashColor = 0x6366f1;
+      this.emitVfx('plasma', 0x818cf8, 8);
+      notify('COORDINATION SHIFT: Ni²⁺(Green) + 6 NH₃ → [Ni(NH₃)₆]²⁺ (Royal Blue-Violet)!');
+    }
+
+    // 34. Cobalt Le Chatelier Equilibrium (CoCl2 + HCl)
+    if (!this.completedReactions.has('co_eq_blue') && this.has('CoCl2', 2) && this.has('HCl', 2)) {
+      this.completedReactions.add('co_eq_blue');
+      this.consume('HCl', Math.min(this.components.HCl, 5));
+      this.flashTimer = 3.0; this.flashColor = 0x2563eb;
+      this.emitVfx('plasma', 0x3b82f6, 8);
+      notify('LE CHATELIER: [Co(H₂O)₆]²⁺(Pink) + 4 Cl⁻ ⇌ [CoCl₄]²⁻(Electric Blue) + 6 H₂O!');
+    }
+
+    // 35. Dichromate Blue Peroxide Flash (K2Cr2O7 + H2O2 + H2SO4)
+    if (!this.completedReactions.has('cro5_flash') && this.has('K2Cr2O7', 1.5) && this.has('H2O2', 2) && this.hasAny(['H2SO4', 'HCl'], 1)) {
+      this.completedReactions.add('cro5_flash');
+      this.consume('K2Cr2O7', Math.min(this.components.K2Cr2O7, 6));
+      this.consume('H2O2', Math.min(this.components.H2O2, 6));
+      this.components.NiSO4 = (this.components.NiSO4 || 0) + 12;
+      this.bubbleRate = 0.85;
+      this.flashTimer = 3.8; this.flashColor = 0x1d4ed8;
+      this.emitVfx('plasma', 0x2563eb, 10);
+      this.emitVfx('vaporPlume', 0xa7f3d0, 1);
+      notify('CHROMIUM PEROXIDE: Cr₂O₇²⁻ + 4 H₂O₂ + 2 H⁺ → 2 CrO₅(Royal Blue!) → Cr³⁺(Emerald)!');
+    }
+
     // 27. Elephant Toothpaste: H2O2 + KI or MnO2
     if (this.has('H2O2', 4) && (this.has('KI', 1) || (this.solidGrams.MnO2 || 0) > 0.1)) {
       const amt = Math.min(this.components.H2O2, 28);

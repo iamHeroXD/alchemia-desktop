@@ -67,7 +67,7 @@
             <button id="btn-fullscreen" class="btn-secondary">FULLSCREEN [F11]</button>
           </div>
           <div id="update-banner" class="update-banner">
-            <span id="update-text">Desktop Edition v1.3.0 • Free &amp; Auto-Updating</span>
+            <span id="update-text">Desktop Edition v1.4.0 • Free &amp; Auto-Updating</span>
             <button id="btn-update-action" class="update-btn" type="button">Check Updates</button>
           </div>
         </div>
@@ -94,7 +94,7 @@
       <div class="onboarding-card">
         <div class="ob-head">
           <div>
-            <div class="brand-kicker">FIRST-TIME SETUP • ALCHEMIA DESKTOP v1.3.0</div>
+            <div class="brand-kicker">FIRST-TIME SETUP • ALCHEMIA DESKTOP v1.4.0</div>
             <h2 id="ob-title">Welcome to Your 3D Chemistry Lab</h2>
           </div>
           <button id="btn-ob-skip" class="btn-close-sm">SKIP TOUR</button>
@@ -229,8 +229,9 @@
 
           <div class="ar-panel">
             <div class="ar-header">
-              <span class="ar-tag">SMART GLASSES AI</span>
-              <span id="ar-exp-name" class="ar-exp-name">FREE EXPLORATION</span>
+              <span class="ar-tag">AR AI</span>
+              <button id="ar-mode-pill" type="button" class="ar-red-pill" style="cursor:pointer;border:none;margin-left:auto;margin-right:6px;" title="Press [Y] to cycle GUIDE / MINIMAL / QUIZ">GUIDE</button>
+              <span id="ar-exp-name" class="ar-exp-name">FREE MODE</span>
             </div>
             <div id="ar-context-action" class="ar-context-action">
               Select a protocol in Lab Book [L] or lock a target in GPS [M].
@@ -239,12 +240,13 @@
             <div id="ar-telemetry" class="ar-telemetry hidden">
               <div class="ar-tele-row"><span id="ar-tele-ph">pH 7.00</span><span id="ar-tele-temp">22.0 °C</span><span id="ar-tele-haz">SAFE</span></div>
               <div class="ar-ph-track"><div id="ar-ph-fill" class="ar-ph-fill"></div></div>
+              <canvas id="ar-sparkline" width="210" height="36" style="width:100%;height:36px;margin-top:6px;background:rgba(2,6,23,0.75);border-radius:4px;border:1px solid rgba(56,189,248,0.22);display:block;"></canvas>
             </div>
             <div id="ar-predict" class="ar-predict hidden"></div>
             <div id="ar-last-rxn" class="ar-last-rxn hidden"></div>
             <div id="ar-look-bar" class="ar-look-bar hidden">
               <span id="ar-look-name">SCAN: Beaker</span>
-              <span class="ar-look-keys">[I] INFO • [B/N] STEP • [X] GO</span>
+              <span id="ar-look-keys" class="ar-look-keys">[I] INFO • [B/N] STEP</span>
             </div>
           </div>
         </div>

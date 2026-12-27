@@ -59,7 +59,8 @@ export function buildLabEnvironment(scene, renderer) {
     [6.5, 3.95, -3.5, 4.6],
     [0.0, 3.95, 4.8, 4.4],
     [10.2, 3.65, -0.5, 3.4],
-    [-3.4, 3.45, -7.8, 3.6]
+    [-3.4, 3.45, -7.8, 3.6],
+    [-10.4, 3.4, -0.5, 3.4]
   ]) {
     const pt = new THREE.PointLight(0xf0e9df, li, 28, 1.0);
     pt.position.set(lx, ly, lz);
@@ -145,12 +146,12 @@ export function buildLabEnvironment(scene, renderer) {
   const glassWindowMat = new THREE.MeshPhysicalMaterial({
     color: 0x7eaac8,
     transparent: true,
-    opacity: 0.16,
-    roughness: 0.28,
-    metalness: 0.04,
-    clearcoat: 0.12,
-    reflectivity: 0.22,
-    envMapIntensity: 0.48,
+    opacity: 0.14,
+    roughness: 0.36,
+    metalness: 0.02,
+    clearcoat: 0.0,
+    reflectivity: 0.16,
+    envMapIntensity: 0.38,
     side: THREE.DoubleSide,
     depthWrite: false
   });
@@ -1126,9 +1127,55 @@ export function buildLabEnvironment(scene, renderer) {
   pwrStripBatch.add([-6.2, 0.949, -9.62]);
   pwrStripBatch.build(scene);
 
-  const outletBatch = new InstancedBatch(new THREE.BoxGeometry(0.08, 0.11, 0.02), new THREE.MeshStandardMaterial({ color: 0x9aa6b2, roughness: 0.6 }));
+  // Textured NEMA Dual-Socket Laboratory Wall Outlets (no plain grey boxes!)
+  const oc = document.createElement('canvas');
+  oc.width = 64; oc.height = 96;
+  const octx = oc.getContext('2d');
+  octx.fillStyle = '#9aa6b2'; octx.fillRect(0, 0, 64, 96);
+  octx.strokeStyle = '#475569'; octx.lineWidth = 4; octx.strokeRect(3, 3, 58, 90);
+  for (const oy of [26, 68]) {
+    octx.fillStyle = '#1e293b';
+    octx.fillRect(19, oy - 9, 6, 13);
+    octx.fillRect(39, oy - 9, 6, 13);
+    octx.beginPath(); octx.arc(32, oy + 10, 4.5, 0, Math.PI * 2); octx.fill();
+  }
+  octx.fillStyle = '#dc2626'; octx.fillRect(28, 45, 8, 6);
+  const outletTex = new THREE.CanvasTexture(oc);
+  outletTex.colorSpace = THREE.SRGBColorSpace;
+  const outletBatch = new InstancedBatch(new THREE.BoxGeometry(0.085, 0.125, 0.02), new THREE.MeshStandardMaterial({ map: outletTex, roughness: 0.62 }));
   for (const ox of [-7.2, -4.6, -1.2, 1.6]) outletBatch.add([ox, 1.18, -9.94]);
   outletBatch.build(scene);
+
+  // Subtle instrument power cords routing from analytical instruments up toward rear outlets
+  const cordMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
+  for (const cx of [-6.1, -4.5, -2.75, -1.1]) {
+    const cordCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(cx, 0.96, -9.45),
+      new THREE.Vector3(cx + 0.08, 0.94, -9.75),
+      new THREE.Vector3(cx + 0.12, 1.05, -9.9),
+      new THREE.Vector3(cx + 0.14, 1.14, -9.92)
+    ]);
+    scene.add(new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 12, 0.005, 6, false), cordMat));
+  }
+
+  // Subtle matte floor walkway scuff decals (breaks up sterile floor uniformity)
+  const scfCanvas = document.createElement('canvas');
+  scfCanvas.width = 128; scfCanvas.height = 128;
+  const scfCtx = scfCanvas.getContext('2d');
+  const scfG = scfCtx.createRadialGradient(64, 64, 8, 64, 64, 60);
+  scfG.addColorStop(0, 'rgba(148,163,184,0.11)');
+  scfG.addColorStop(1, 'rgba(148,163,184,0)');
+  scfCtx.fillStyle = scfG;
+  scfCtx.fillRect(0, 0, 128, 128);
+  const scfTex = new THREE.CanvasTexture(scfCanvas);
+  const scuffBatch = new InstancedBatch(
+    new THREE.PlaneGeometry(1.4, 0.9),
+    new THREE.MeshBasicMaterial({ map: scfTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 })
+  );
+  for (const [sx, sz, sry] of [[-2.0, 2.2, 0.2], [2.4, 2.3, -0.35], [0.0, -3.5, 0.1], [-4.5, -7.2, 0.4], [5.8, -7.0, -0.25], [10.1, -0.4, 1.2], [-10.0, 0.2, 1.4]]) {
+    scuffBatch.add([sx, 0.003, sz], [-Math.PI / 2, 0, sry]);
+  }
+  scuffBatch.build(scene);
 
   const makeSign = (txt, sub, bg, fg, x, y, z, ry = 0) => {
     const sc = document.createElement('canvas');

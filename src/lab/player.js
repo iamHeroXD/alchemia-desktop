@@ -238,6 +238,14 @@ export class LabPlayer {
     this.arLastRxnEl = document.getElementById('ar-last-rxn');
     this.arBearingEl = document.getElementById('ar-bearing');
     this.arCompassDirEl = document.getElementById('ar-compass-dir');
+    this.arModePillEl = document.getElementById('ar-mode-pill');
+    this.arLookKeysEl = document.getElementById('ar-look-keys');
+    this.sparkCanvas = document.getElementById('ar-sparkline');
+    this.sparkCtx = this.sparkCanvas ? this.sparkCanvas.getContext('2d') : null;
+    this.visorMode = 'GUIDE'; // 'GUIDE' | 'MINIMAL' | 'QUIZ'
+    this._phHistory = [];
+    this._tempHistory = [];
+    this.arModePillEl?.addEventListener('click', () => this.cycleVisorMode());
 
     this._bindEvents();
     this._updatePourHud();
@@ -722,6 +730,43 @@ export class LabPlayer {
     labAudio.playBeep(this.visorOn ? 1480 : 740);
   }
 
+  cycleVisorMode() {
+    const order = ['GUIDE', 'MINIMAL', 'QUIZ'];
+    this.visorMode = order[(order.indexOf(this.visorMode) + 1) % order.length];
+    if (this.arModePillEl) this.arModePillEl.textContent = this.visorMode;
+    const dock = this.visorEl?.querySelector('.ar-dock');
+    if (dock) dock.classList.toggle('hidden', this.visorMode === 'MINIMAL');
+    this.notify(`Smart Glasses Mode: ${this.visorMode}${this.visorMode === 'QUIZ' ? ' (Predictions hidden for practice!)' : ''}`);
+  }
+
+  _drawSparkline(ph, temp) {
+    if (!this.sparkCtx || !this.sparkCanvas) return;
+    this._phHistory.push(ph);
+    this._tempHistory.push(temp);
+    if (this._phHistory.length > 48) this._phHistory.shift();
+    if (this._tempHistory.length > 48) this._tempHistory.shift();
+    const ctx = this.sparkCtx;
+    const w = this.sparkCanvas.width;
+    const h = this.sparkCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(148,163,184,0.18)';
+    ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+    const plot = (arr, minV, maxV, color) => {
+      if (arr.length < 2) return;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      for (let i = 0; i < arr.length; i++) {
+        const x = (i / 47) * w;
+        const y = h - 3 - Math.max(0, Math.min(1, (arr[i] - minV) / (maxV - minV))) * (h - 6);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    };
+    plot(this._phHistory, 0, 14, '#38bdf8');
+    plot(this._tempHistory, 10, 105, '#f97316');
+  }
+
   _playVisorBoot() {
     const seq = document.getElementById('ar-boot-seq');
     labAudio.playVisorBoot();
@@ -760,7 +805,7 @@ export class LabPlayer {
       return;
     }
     if (!this.activeExperiment) {
-      nameEl.textContent = 'FREE EXPLORATION';
+      nameEl.textContent = 'FREE MODE';
       listEl.innerHTML = `<div class="ar-step">Choose a protocol in Lab Book [L] or lock a target in GPS [M].</div>`;
       return;
     }
@@ -1617,8 +1662,8 @@ export class LabPlayer {
       this._hudTimer = 0;
       this.updateZoneLabel();
 
-      // Smart Glasses Live Reaction Predictor!
-      if (this.visorOn && this.heldItem?.type === 'bottle' && this.aimedEntity?.type === 'vessel') {
+      // Smart Glasses Live Reaction Predictor (hidden in QUIZ mode for self-testing!)
+      if (this.visorOn && this.visorMode !== 'QUIZ' && this.heldItem?.type === 'bottle' && this.aimedEntity?.type === 'vessel') {
         const pred = this.aimedEntity.mixture.predictMix(this.heldItem.reagentId);
         if (pred) {
           this.arPredictEl.classList.remove('hidden');
@@ -1630,13 +1675,22 @@ export class LabPlayer {
         this.arPredictEl?.classList.add('hidden');
       }
 
-      // Guided Step-by-Step Practical Auto-Check (validates actual vessel contents for active step!)
-      if (this.activeExperiment?.arSteps && this.arStepIdx < this.activeExperiment.arSteps.length) {
-        const st = this.activeExperiment.arSteps[this.arStepIdx];
+      // Guided Step-by-Step Practical Auto-Check (fixed: uses activeStepIdx!)
+      if (this.activeExperiment?.arSteps && this.activeStepIdx < this.activeExperiment.arSteps.length) {
+        const st = this.activeExperiment.arSteps[this.activeStepIdx];
         if (st?.targetReagent && this.aimedEntity?.type === 'vessel' && this.aimedEntity.mixture.has(st.targetReagent, 1)) {
-          this.arStepIdx++;
+          this.activeStepIdx++;
+          labAudio.playBeep(1640);
+          if (this.activeStepIdx >= this.activeExperiment.arSteps.length) {
+            this.xp += 35;
+            localStorage.setItem('alchemia_xp', String(this.xp));
+            this._updateRankHud();
+            this.notify(`Guided Protocol Complete: ${this.activeExperiment.title} (+35 XP)!`, 'ach');
+          } else {
+            this.notify(`Step ${this.activeStepIdx} auto-verified: ${REAGENTS[st.targetReagent]?.formula || st.targetReagent}!`, 'ach');
+          }
+          this._renderArSteps();
           this._resolveArTarget();
-          this.notify(`Step ${this.arStepIdx} verified: ${REAGENTS[st.targetReagent]?.formula || st.targetReagent} added!`, 'ach');
         }
       }
 
@@ -1648,6 +1702,11 @@ export class LabPlayer {
         if (this.visorOn && this.arLookBar) {
           this.arLookBar.classList.remove('hidden');
           this.arLookName.textContent = `SCAN: ${this.aimedEntity.name}`;
+          if (this.arLookKeysEl) {
+            this.arLookKeysEl.textContent = this.arTargetEntity
+              ? '[I] INFO • [B/N] STEP • [X] GO'
+              : '[I] INFO • [Y] VISOR MODE';
+          }
         }
         if (this.visorOn && this.arTeleEl && (this.aimedEntity.type === 'vessel' || this.aimedEntity.type === 'bottle')) {
           this.arTeleEl.classList.remove('hidden');
@@ -1658,6 +1717,7 @@ export class LabPlayer {
           this.arTeleTempEl.textContent = `${temp.toFixed(1)} °C`;
           this.arTeleHazEl.textContent = haz;
           this.arPhFillEl.style.left = `${Math.max(4, Math.min(96, (ph / 14) * 100))}%`;
+          if (this.visorMode !== 'MINIMAL') this._drawSparkline(ph, temp);
         } else {
           this.arTeleEl?.classList.add('hidden');
         }
