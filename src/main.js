@@ -57,7 +57,7 @@ const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerH
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.35, 0.92);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.28, 1.24);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 let bloomEnabled = true;
