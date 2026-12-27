@@ -13,13 +13,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Ensure GitHub Release Exists
+      - name: Ensure Draft Release Exists
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           if ! gh release view "$TAG" >/dev/null 2>&1; then
-            gh release create "$TAG" --title "Alchemia Desktop $TAG" --notes "Alchemia Desktop $TAG — Windows, macOS & Linux installers." --latest
+            gh release create "$TAG" --draft --title "Alchemia Desktop $TAG" --notes "Alchemia Desktop $TAG — Windows, macOS & Linux installers."
           fi
 
   release:
@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-latest, macos-latest]
 
     runs-on: ${{ matrix.os }}
 
@@ -43,16 +43,22 @@ jobs:
       - run: node tests/verify_chemistry.mjs
       - run: npm run build
 
-      - name: Build & Publish Windows / macOS / Linux Installers
+      - name: Build & Upload Installers
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: false
         run: |
+          TAG="${GITHUB_REF_NAME}"
+          shopt -s nullglob
           if [ "${{ runner.os }}" = "Windows" ]; then
-            npx electron-builder --win nsis -c.win.signAndEditExecutable=true --publish always
+            npx electron-builder --win nsis -c.win.signAndEditExecutable=true --publish never
+            gh release upload "$TAG" release/*.exe release/*.blockmap release/latest.yml --clobber
+            gh release edit "$TAG" --draft=false --latest
           elif [ "${{ runner.os }}" = "macOS" ]; then
-            npx electron-builder --mac dmg zip --publish always
+            npx electron-builder --mac dmg zip --publish never
+            gh release upload "$TAG" release/*.dmg release/*.zip release/*.blockmap release/latest-mac.yml --clobber
           else
-            npx electron-builder --linux AppImage --publish always
+            npx electron-builder --linux AppImage --publish never
+            gh release upload "$TAG" release/*.AppImage release/latest-linux.yml --clobber
           fi
         shell: bash
