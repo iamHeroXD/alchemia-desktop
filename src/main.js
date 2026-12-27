@@ -1,0 +1,1054 @@
+import * as THREE from 'three';
+import { labAudio } from './lab/audio.js';
+
+import {
+  REAGENTS,
+  REACTION_CATALOG,
+  EXPERIMENT_CATEGORIES,
+  MYSTERY_SALTS,
+  ACHIEVEMENTS
+} from './chemistry/reagents.js';
+import { buildLabEnvironment } from './lab/environment.js';
+import { LabVfxSystem } from './lab/vfx.js';
+import {
+  createVessel,
+  createReagentBottle,
+  createFlameTestLoop,
+  createSmartGlasses,
+  createMeltingPointApparatus,
+  createMysteryStation,
+  createBunsenStation,
+  createHotplate,
+  createAnalyticalBalance,
+  createPhMeter,
+  createConductivityMeter,
+  createSpectrophotometer,
+  createCentrifuge,
+  createVortexMixer,
+  createTitrationStand,
+  createTestTubeRack,
+  createCryoChiller,
+  createVacuumFilter,
+  createMicroscope,
+  createHplcStack,
+  createIncubator,
+  createAutoclave,
+  createDistillationRig,
+  createThermocoupleProbe
+} from './lab/equipment.js';
+import { LabPlayer } from './lab/player.js';
+
+const canvas = document.getElementById('lab-canvas');
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.04;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.05, 65);
+
+scene.add(createTestTubeRack(new THREE.Vector3(1.38, 0.933, -0.35), 3));
+scene.add(createTestTubeRack(new THREE.Vector3(2.45, 0.933, 3.92), 2));
+
+const envData = buildLabEnvironment(scene, renderer);
+const vfxSystem = new LabVfxSystem(scene);
+const entities = [...envData.interactables];
+const updatables = [...envData.interactables];
+const vessels = [];
+
+const sessionRxnLog = [];
+let labSafetyScore = 100;
+let player = null;
+const onReaction = (msg, type = 'rxn', achTag = null, eq = '') => {
+  envData.updateWallBoard(eq || msg, msg);
+  sessionRxnLog.unshift({ time: new Date().toLocaleTimeString(), text: eq || msg });
+  if (sessionRxnLog.length > 20) sessionRxnLog.pop();
+
+  // Lab Fume Hood Containment & Hazardous Gas Consequence Check
+  const isFumeHazard = type === 'warn' || msg.includes('NO₂') || msg.includes('H₂S') || msg.includes('THERMITE') || msg.includes('BLACK POWDER');
+  if (isFumeHazard && player) {
+    const hoodActive = envData.isAnyHoodActive();
+    const nearHood = player.camera.position.z < -6.2;
+    const safetyChip = document.getElementById('hud-safety');
+    const vig = document.getElementById('hazard-vignette');
+    if (hoodActive && nearHood) {
+      labSafetyScore = Math.min(100, labSafetyScore + 5);
+      if (safetyChip) { safetyChip.textContent = `SAFE: ${labSafetyScore}%`; safetyChip.style.color = '#34d399'; }
+    } else if (!hoodActive) {
+      labSafetyScore = Math.max(20, labSafetyScore - 10);
+      if (safetyChip) { safetyChip.textContent = `SAFE: ${labSafetyScore}%`; safetyChip.style.color = '#f87171'; }
+      if (vig) {
+        vig.classList.remove('hidden');
+        setTimeout(() => vig.classList.add('hidden'), 1800);
+      }
+      player.notify('SAFETY ALERT: Hazardous fumes detected! Switch ON Fume Hood Exhaust Fan [E]!', 'warn');
+    }
+  }
+
+  if (achTag === 'energetic_blast' || achTag === 'thermite_forge') {
+    labAudio.playExplosion(1.0);
+  } else if (type === 'warn') {
+    labAudio.playFizz();
+  }
+  if (player) {
+    player.notify(msg, type);
+    if (achTag) player.unlockAchievement(achTag);
+    // Trigger cinematic reaction close-up on major reactions / bursts
+    if (achTag || type === 'warn') {
+      const targetPos = new THREE.Vector3();
+      const focusEnt =
+        player.aimedEntity?.type === 'vessel'
+          ? player.aimedEntity
+          : player.aimedEntity?.slot?.occupant
+          ? player.aimedEntity.slot.occupant
+          : vessels.find((v) => v.mixture.flashTimer > 0.2) || player.heldItem;
+      if (focusEnt?.mesh) {
+        focusEnt.mesh.getWorldPosition(targetPos);
+        const dur = achTag === 'thermite_forge' || achTag === 'energetic_blast' ? 2.85 : 2.1;
+        player.triggerCutscene(targetPos, eq || msg, dur, 38);
+      }
+    }
+  }
+};
+
+// --- 1. Central Synthesis & Titration Island (X: -3.8..3.8, Z: 0.1, Y: 0.933) ---
+const bunsen1 = createBunsenStation(new THREE.Vector3(-2.6, 0.933, 0.58));
+scene.add(bunsen1.entity.mesh);
+entities.push(bunsen1.entity);
+updatables.push(bunsen1.entity);
+
+const hotplate1 = createHotplate(new THREE.Vector3(-1.55, 0.933, 0.58));
+scene.add(hotplate1.entity.mesh);
+entities.push(hotplate1.entity);
+updatables.push(hotplate1.entity);
+
+const titrationNaOH = createTitrationStand(new THREE.Vector3(-0.55, 0.933, 0.58), 'NaOH', onReaction);
+scene.add(titrationNaOH.entity.mesh);
+entities.push(titrationNaOH.entity);
+updatables.push(titrationNaOH.entity);
+
+const titrationKMnO4 = createTitrationStand(new THREE.Vector3(0.45, 0.933, 0.58), 'KMnO4', onReaction);
+scene.add(titrationKMnO4.entity.mesh);
+entities.push(titrationKMnO4.entity);
+updatables.push(titrationKMnO4.entity);
+
+const smartGlasses = createSmartGlasses(new THREE.Vector3(0.0, 0.933, 0.68));
+scene.add(smartGlasses.mesh);
+entities.push(smartGlasses);
+
+const ptLoop = createFlameTestLoop(new THREE.Vector3(-3.05, 0.933, 0.58));
+scene.add(ptLoop.mesh);
+entities.push(ptLoop);
+
+const thermoProbe = createThermocoupleProbe(new THREE.Vector3(-2.15, 0.933, 0.35));
+scene.add(thermoProbe.mesh);
+entities.push(thermoProbe);
+
+const vacuumFilter = createVacuumFilter(new THREE.Vector3(2.95, 0.933, -0.35));
+scene.add(vacuumFilter.mesh);
+entities.push(vacuumFilter);
+
+const centralVessels = [
+  ['beaker250', new THREE.Vector3(-2.05, 0.933, 0.64), '250 mL Synthesis Beaker A'],
+  ['beaker250', new THREE.Vector3(-1.05, 0.933, 0.64), '250 mL Synthesis Beaker B'],
+  ['beaker500', new THREE.Vector3(1.15, 0.933, 0.6), '500 mL Reaction Beaker'],
+  ['flask250', new THREE.Vector3(1.65, 0.933, 0.6), '250 mL Titration Flask A'],
+  ['flask250', new THREE.Vector3(2.1, 0.933, 0.6), '250 mL Titration Flask B'],
+  ['volumetric250', new THREE.Vector3(2.55, 0.933, 0.6), '250 mL Volumetric Flask'],
+  ['cylinder100', new THREE.Vector3(3.0, 0.933, 0.6), '100 mL Graduated Cylinder'],
+  ['testtube', new THREE.Vector3(1.31, 0.945, -0.35), 'Test Tube 1'],
+  ['testtube', new THREE.Vector3(1.38, 0.945, -0.35), 'Test Tube 2'],
+  ['testtube', new THREE.Vector3(1.45, 0.945, -0.35), 'Test Tube 3']
+];
+for (const [kind, pos, label] of centralVessels) {
+  const v = createVessel(kind, pos, label);
+  scene.add(v.mesh);
+  entities.push(v);
+  updatables.push(v);
+  vessels.push(v);
+}
+
+const waterBeaker = createVessel('beaker250', new THREE.Vector3(-1.55, 0.933, -0.35), 'DI Water Supply Beaker');
+waterBeaker.mixture.addReagent('H2O', 140);
+waterBeaker.updateVisuals();
+scene.add(waterBeaker.mesh);
+entities.push(waterBeaker);
+updatables.push(waterBeaker);
+vessels.push(waterBeaker);
+
+// --- 2. Organic & JEE Salt Analysis Island (X: -3.8..3.8, Z: 4.4, Y: 0.933) ---
+const bunsen2 = createBunsenStation(new THREE.Vector3(-2.6, 0.933, 3.92));
+scene.add(bunsen2.entity.mesh);
+entities.push(bunsen2.entity);
+updatables.push(bunsen2.entity);
+
+const hotplate2 = createHotplate(new THREE.Vector3(-1.55, 0.933, 3.92));
+scene.add(hotplate2.entity.mesh);
+entities.push(hotplate2.entity);
+updatables.push(hotplate2.entity);
+
+const vortex = createVortexMixer(new THREE.Vector3(-0.55, 0.933, 3.92));
+scene.add(vortex.entity.mesh);
+entities.push(vortex.entity);
+updatables.push(vortex.entity);
+
+const cryo1 = createCryoChiller(new THREE.Vector3(-3.3, 0.933, 3.92));
+scene.add(cryo1.entity.mesh);
+entities.push(cryo1.entity);
+updatables.push(cryo1.entity);
+
+const distillRig = createDistillationRig(new THREE.Vector3(-2.7, 0.933, 4.92), onReaction);
+distillRig.entity.mesh.rotation.y = Math.PI;
+scene.add(distillRig.entity.mesh);
+entities.push(distillRig.entity);
+updatables.push(distillRig.entity);
+
+const organicVessels = [
+  ['beaker250', new THREE.Vector3(0.35, 0.933, 3.92), 'Salt Analysis Beaker 1'],
+  ['beaker250', new THREE.Vector3(0.85, 0.933, 3.92), 'Salt Analysis Beaker 2'],
+  ['roundbottom500', new THREE.Vector3(1.38, 0.933, 3.92), '500 mL Round-Bottom Flask'],
+  ['crucible', new THREE.Vector3(1.92, 0.933, 3.92), 'Porcelain Crucible A'],
+  ['testtube', new THREE.Vector3(2.41, 0.945, 3.92), 'Salt Test Tube A'],
+  ['testtube', new THREE.Vector3(2.49, 0.945, 3.92), 'Salt Test Tube B'],
+  ['flask250', new THREE.Vector3(2.95, 0.933, 3.92), 'Organic Reaction Flask']
+];
+for (const [kind, pos, label] of organicVessels) {
+  const v = createVessel(kind, pos, label);
+  scene.add(v.mesh);
+  entities.push(v);
+  updatables.push(v);
+  vessels.push(v);
+}
+
+// --- 3. Populate All 65+ Reagent Bottles Cleanly on Dual Risers & Hoods ---
+const islandShelf = [];
+const saltShelf = [];
+const hoodShelf = [];
+for (const r of Object.values(REAGENTS)) {
+  if (r.shelf === 'island') islandShelf.push(r.id);
+  else if (r.shelf === 'hood') hoodShelf.push(r.id);
+  else saltShelf.push(r.id);
+}
+
+// Double-row neat spacing strictly inside Central Island Riser (X in [-3.05, 3.05], Y = 1.455)
+const islandCols = Math.max(1, Math.ceil(islandShelf.length / 2));
+const islandStep = islandCols > 1 ? Math.min(0.62, 6.0 / (islandCols - 1)) : 0;
+islandShelf.forEach((id, idx) => {
+  const row = idx % 2;
+  const col = Math.floor(idx / 2);
+  const x = -((islandCols - 1) * islandStep) / 2 + col * islandStep;
+  const z = row === 0 ? 0.01 : 0.19;
+  const b = createReagentBottle(id, new THREE.Vector3(x, 1.455, z));
+  scene.add(b.mesh);
+  entities.push(b);
+});
+
+// Double-row neat spacing strictly inside Salts & Organic Island Riser (X in [-3.1, 3.1], Y = 1.455)
+const saltCols = Math.max(1, Math.ceil(saltShelf.length / 2));
+const saltStep = saltCols > 1 ? Math.min(0.41, 6.15 / (saltCols - 1)) : 0;
+saltShelf.forEach((id, idx) => {
+  const row = idx % 2;
+  const col = Math.floor(idx / 2);
+  const x = -((saltCols - 1) * saltStep) / 2 + col * saltStep;
+  const z = row === 0 ? 4.3 : 4.5;
+  const b = createReagentBottle(id, new THREE.Vector3(x, 1.455, z));
+  b.mesh.rotation.y = Math.PI;
+  scene.add(b.mesh);
+  entities.push(b);
+});
+
+// --- 4. Back Analytical Instrumentation Suite & JEE Mystery Salt Station ---
+const balance = createAnalyticalBalance(new THREE.Vector3(-7.4, 0.933, -9.3));
+scene.add(balance.entity.mesh);
+entities.push(balance.entity);
+updatables.push(balance.entity);
+
+const hplcStack = createHplcStack(new THREE.Vector3(-8.32, 0.933, -9.35));
+scene.add(hplcStack.mesh);
+entities.push(hplcStack);
+
+const microscope = createMicroscope(new THREE.Vector3(-12.35, 0.933, 3.45));
+microscope.mesh.rotation.y = Math.PI / 2;
+scene.add(microscope.mesh);
+entities.push(microscope);
+
+const incubator = createIncubator(new THREE.Vector3(12.35, 0.933, -2.5));
+incubator.mesh.rotation.y = -Math.PI / 2;
+scene.add(incubator.mesh);
+entities.push(incubator);
+
+const autoclave = createAutoclave(new THREE.Vector3(12.35, 0.933, 1.4));
+autoclave.mesh.rotation.y = -Math.PI / 2;
+scene.add(autoclave.mesh);
+entities.push(autoclave);
+updatables.push(autoclave);
+
+const phMeter = createPhMeter(new THREE.Vector3(-6.1, 0.933, -9.3));
+scene.add(phMeter.entity.mesh);
+entities.push(phMeter.entity);
+updatables.push(phMeter.entity);
+
+const condMeter = createConductivityMeter(new THREE.Vector3(-4.5, 0.933, -9.3));
+scene.add(condMeter.entity.mesh);
+entities.push(condMeter.entity);
+updatables.push(condMeter.entity);
+
+const spectro = createSpectrophotometer(new THREE.Vector3(-2.75, 0.933, -9.3));
+scene.add(spectro.entity.mesh);
+entities.push(spectro.entity);
+updatables.push(spectro.entity);
+
+const centrifuge = createCentrifuge(new THREE.Vector3(-1.1, 0.933, -9.3));
+scene.add(centrifuge.entity.mesh);
+entities.push(centrifuge.entity);
+updatables.push(centrifuge.entity);
+
+const meltingPoint = createMeltingPointApparatus(new THREE.Vector3(0.2, 0.933, -9.3));
+scene.add(meltingPoint.entity.mesh);
+entities.push(meltingPoint.entity);
+updatables.push(meltingPoint.entity);
+
+// Mystery Salt Sample Beaker & Dispenser
+let activeMystery = MYSTERY_SALTS[0];
+const mysteryBeaker = createVessel('beaker250', new THREE.Vector3(1.15, 0.933, -9.3), 'Mystery JEE Sample [?]');
+scene.add(mysteryBeaker.mesh);
+entities.push(mysteryBeaker);
+updatables.push(mysteryBeaker);
+vessels.push(mysteryBeaker);
+
+function dispenseMysterySample(p) {
+  activeMystery = MYSTERY_SALTS[Math.floor(Math.random() * MYSTERY_SALTS.length)];
+  mysteryBeaker.mixture.clear();
+  mysteryBeaker.mixture.addReagent(activeMystery.reagentId, 80);
+  mysteryBeaker.mixture.mysteryTag = activeMystery.id;
+  mysteryBeaker.updateVisuals();
+  p.notify(`${activeMystery.label} dispensed into Mystery Beaker! Test it and answer in Lab Book [L].`, 'rxn');
+}
+
+const mysteryStation = createMysteryStation(new THREE.Vector3(1.5, 0.933, -9.3), dispenseMysterySample);
+scene.add(mysteryStation.mesh);
+entities.push(mysteryStation);
+
+// --- 5. Triple Walk-In Fume Hoods (Hood A @ 3.6, Hood B @ 6.9, Hood C @ 10.2) ---
+const hoodVessels = [
+  ['flask250', new THREE.Vector3(2.95, 0.955, -9.15), 'Hood A Reaction Flask'],
+  ['beaker500', new THREE.Vector3(3.55, 0.955, -9.15), 'Hood A 500 mL Beaker'],
+  ['crucible', new THREE.Vector3(6.25, 0.955, -9.15), 'Hood B Thermite Crucible'],
+  ['beaker500', new THREE.Vector3(6.85, 0.955, -9.15), 'Hood B Heavy Beaker'],
+  ['crucible', new THREE.Vector3(9.55, 0.955, -9.15), 'Hood C Containment Crucible'],
+  ['beaker500', new THREE.Vector3(10.15, 0.955, -9.15), 'Hood C Containment Beaker']
+];
+for (const [kind, pos, label] of hoodVessels) {
+  const v = createVessel(kind, pos, label);
+  scene.add(v.mesh);
+  entities.push(v);
+  updatables.push(v);
+  vessels.push(v);
+}
+
+// Distribute all hood reagents across the 3 Fume Hoods (2 staggered rows per hood, zero overlap!)
+const hoodCenters = [3.6, 6.9, 10.2];
+const perHood = Math.ceil(hoodShelf.length / 3);
+hoodShelf.forEach((id, idx) => {
+  const group = Math.min(2, Math.floor(idx / perHood));
+  const subIdx = idx - group * perHood;
+  const row = Math.floor(subIdx / 4);
+  const col = subIdx % 4;
+  const hx = hoodCenters[group] - 0.54 + col * 0.36;
+  const hz = row === 0 ? -9.62 : -9.42;
+  const b = createReagentBottle(id, new THREE.Vector3(hx, 0.955, hz));
+  scene.add(b.mesh);
+  entities.push(b);
+});
+
+// --- 6. Left Prep & Glassware Bench (X = -12.3, Y = 0.933) ---
+const prepVessels = [
+  ['beaker250', new THREE.Vector3(-12.3, 0.933, -4.0), 'Reserve 250 mL Beaker'],
+  ['beaker500', new THREE.Vector3(-12.3, 0.933, -3.1), 'Reserve 500 mL Beaker'],
+  ['flask250', new THREE.Vector3(-12.3, 0.933, -2.2), 'Reserve Erlenmeyer Flask'],
+  ['volumetric250', new THREE.Vector3(-12.3, 0.933, -1.3), 'Reserve Volumetric Flask'],
+  ['roundbottom500', new THREE.Vector3(-12.3, 0.933, -0.4), 'Reserve Round-Bottom Flask'],
+  ['crucible', new THREE.Vector3(-12.3, 0.933, 0.5), 'Reserve Porcelain Crucible'],
+  ['cylinder100', new THREE.Vector3(-12.3, 0.933, 1.4), 'Reserve 100 mL Cylinder'],
+  ['testtube', new THREE.Vector3(-12.3, 0.933, 2.3), 'Reserve Test Tube']
+];
+for (const [kind, pos, label] of prepVessels) {
+  const v = createVessel(kind, pos, label);
+  scene.add(v.mesh);
+  entities.push(v);
+  updatables.push(v);
+  vessels.push(v);
+}
+
+// --- 7. Initialize Player, Open Book, Encyclopedia, Mystery Quiz & Journal ---
+player = new LabPlayer(camera, scene, canvas, envData, entities, onReaction);
+player.vfxSystem = vfxSystem;
+
+const tabsEl = document.getElementById('notebook-tabs');
+const leftEl = document.getElementById('book-left-content');
+const rightEl = document.getElementById('book-right-content');
+const leftFolioEl = document.getElementById('book-left-folio');
+const rightFolioEl = document.getElementById('book-right-folio');
+
+let activeTab = 0; // 0..3 = protocols, 'catalog', 'mystery', 'journal', 'ach'
+let selectedExp = EXPERIMENT_CATEGORIES[0].items[0];
+let protoQuery = '';
+let catalogQuery = '';
+let selectedCatalog = REACTION_CATALOG[0];
+let journalEntries = JSON.parse(localStorage.getItem('alchemia_journal') || '[]');
+
+let examMode = false;
+let examStartTime = 0;
+
+function renderBook() {
+  tabsEl.querySelectorAll('.nb-tab').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tab === String(activeTab));
+  });
+
+  if (activeTab === 'catalog') {
+    leftFolioEl.textContent = `REACTION ENCYCLOPEDIA (${REACTION_CATALOG.length} REACTIONS)`;
+    rightFolioEl.textContent = 'REACTION MECHANISM & NOTES';
+    leftEl.innerHTML = `<input id="cat-search" class="book-search" placeholder="Filter reactions (e.g. Fe3+, Tollens, Thermite, CrO5, AgNO3)..." value="${catalogQuery.replace(/"/g, '&quot;')}" />`;
+    const listWrap = document.createElement('div');
+    const q = catalogQuery.trim().toLowerCase();
+    const filtered = REACTION_CATALOG.filter((r) => !q || `${r.cat} ${r.name} ${r.eq} ${r.note}`.toLowerCase().includes(q));
+    for (const r of filtered) {
+      const div = document.createElement('div');
+      div.className = `book-item ${r === selectedCatalog ? 'selected' : ''}`;
+      div.innerHTML = `<div class="book-item-title">${r.name}</div><div class="book-item-eq">${r.eq}</div>`;
+      div.addEventListener('click', () => { selectedCatalog = r; renderBook(); });
+      listWrap.appendChild(div);
+    }
+    leftEl.appendChild(listWrap);
+    document.getElementById('cat-search').addEventListener('input', (e) => {
+      catalogQuery = e.target.value;
+      renderBook();
+      const el = document.getElementById('cat-search');
+      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    });
+    rightEl.innerHTML = `
+      <div class="proto-title">${selectedCatalog.name}</div>
+      <div class="proto-eq">${selectedCatalog.eq}</div>
+      <div class="proto-desc"><b>Category:</b> ${selectedCatalog.cat}<br/><br/><b>Mechanism &amp; Lab Note:</b><br/>${selectedCatalog.note}</div>
+    `;
+    return;
+  }
+
+  if (activeTab === 'mystery') {
+    leftFolioEl.textContent = examMode ? 'JEE PRACTICAL EXAM MODE (TIMED)' : 'JEE UNKNOWN SALT CHALLENGE';
+    rightFolioEl.textContent = 'SUBMIT IDENTIFICATION & VIVA';
+    const elapsedSec = examMode ? Math.floor((Date.now() - examStartTime) / 1000) : 0;
+    leftEl.innerHTML = `
+      <div class="proto-title">${examMode ? `Timed Practical Exam (${elapsedSec}s elapsed)` : 'Unknown Sample Analyzer'}</div>
+      <div class="proto-desc">
+        Walk to the <b>JEE Unknown Salt Generator [?]</b> in the Analytical Suite (or dispense right here) to fill the Mystery Beaker with an unlabeled salt.<br/><br/>
+        Use reagents (KSCN, BaCl₂, AgNO₃, NH₄OH, KI, HCl), the <b>pH Meter</b>, and the <b>Platinum Flame Test Loop</b> to identify both Cation and Anion!
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button id="btn-dispense-mystery" class="btn-ar-guide">Dispense Mystery Salt [?]</button>
+        <button id="btn-toggle-exam" class="j-btn">${examMode ? 'Switch to Practice Hints' : 'Start Timed Exam Mode (No Hints)'}</button>
+      </div>
+    `;
+    document.getElementById('btn-dispense-mystery').addEventListener('click', () => {
+      dispenseMysterySample(player);
+      if (examMode) examStartTime = Date.now();
+      renderBook();
+    });
+    document.getElementById('btn-toggle-exam').addEventListener('click', () => {
+      examMode = !examMode;
+      examStartTime = Date.now();
+      if (examMode && !mysteryBeaker.mixture.mysteryTag) dispenseMysterySample(player);
+      renderBook();
+    });
+
+    const vivaQuestions = [
+      ['Why add dilute HCl/Fe²⁺ + H₂SO₄ in Brown Ring Test?', 'Reduces NO₃⁻ to NO forming [Fe(H₂O)₅(NO)]²⁺', true],
+      ['Why must Na/K + H₂O run inside an active Fume Hood?', 'Generates explosive H₂↑ gas and caustic alkali mist', true]
+    ];
+    const viva = vivaQuestions[activeMystery.id.length % vivaQuestions.length];
+
+    rightEl.innerHTML = `
+      <div class="proto-title">${mysteryBeaker.mixture.mysteryTag ? activeMystery.label : 'No Active Sample Yet'}</div>
+      <div class="proto-eq">${mysteryBeaker.mixture.mysteryTag ? (examMode ? 'EXAM MODE: Hints Locked! Test physically with reagents.' : `Hint: ${activeMystery.hint}`) : 'Click "Dispense Mystery Salt" on the left page to begin!'}</div>
+      <div class="proto-desc">1. Select the matching Salt Identity:</div>
+      <div class="quiz-grid" id="quiz-grid"></div>
+      <div class="calc-card" style="margin-top:12px;">
+        <div class="calc-title">CBSE / JEE Viva Oral Check (+25 Bonus XP)</div>
+        <div style="font-size:12px;color:#27272a;margin-bottom:6px;"><b>Q:</b> ${viva[0]}</div>
+        <button id="btn-viva-ans" class="j-btn primary">${viva[1]}</button>
+      </div>
+    `;
+    document.getElementById('btn-viva-ans')?.addEventListener('click', () => {
+      player.xp += 25;
+      localStorage.setItem('alchemia_xp', String(player.xp));
+      player._updateRankHud();
+      player.notify('Viva Check Passed (+25 XP)!', 'ach');
+    });
+    const grid = document.getElementById('quiz-grid');
+    MYSTERY_SALTS.forEach((ms) => {
+      const btn = document.createElement('button');
+      btn.className = 'quiz-btn';
+      btn.textContent = `${REAGENTS[ms.reagentId].formula} (${ms.cation} / ${ms.anion})`;
+      btn.addEventListener('click', () => {
+        if (!mysteryBeaker.mixture.mysteryTag) {
+          player.notify('Dispense a Mystery Salt first!', 'warn');
+          return;
+        }
+        if (ms.id === mysteryBeaker.mixture.mysteryTag) {
+          const secs = examMode ? Math.max(1, Math.floor((Date.now() - examStartTime) / 1000)) : 0;
+          const bonus = examMode ? 80 : 45;
+          mysteryBeaker.mixture.mysteryTag = null;
+          player.unlockAchievement('mystery_solver');
+          player.xp += bonus;
+          localStorage.setItem('alchemia_xp', String(player.xp));
+          player._updateRankHud();
+          player.notify(examMode ? `EXAM PASSED (Grade A+ in ${secs}s): Identified ${REAGENTS[ms.reagentId].name} (+${bonus} XP)!` : `CORRECT! Identified ${REAGENTS[ms.reagentId].name} (+45 XP)!`, 'ach');
+          renderBook();
+        } else {
+          player.notify(`Not ${REAGENTS[ms.reagentId].formula} — run another confirmatory test!`, 'warn');
+        }
+      });
+      grid.appendChild(btn);
+    });
+    return;
+  }
+
+  if (activeTab === 'journal') {
+    leftFolioEl.textContent = 'SAVED LAB LOGS';
+    rightFolioEl.textContent = 'PERSONAL RESEARCH JOURNAL';
+    leftEl.innerHTML =
+      journalEntries.length === 0
+        ? `<div class="proto-desc">No saved observations yet. Write your titration volumes, flame colors, or reaction logs on the right page!</div>`
+        : journalEntries
+            .map((j) => `<div class="journal-entry"><div class="journal-date">${j.date}</div><div class="journal-text">${j.text.replace(/</g, '&lt;')}</div></div>`)
+            .join('');
+
+    rightEl.innerHTML = `
+      <div class="proto-title">Record Lab Observation</div>
+      <textarea id="journal-input" class="journal-area" placeholder="Record molarities, observed colors, precipitates, temperature changes, or JEE test confirmations..."></textarea>
+      <div class="journal-btns">
+        <button id="btn-insert-rxn" class="j-btn">Insert Last Reaction</button>
+        <button id="btn-save-journal" class="j-btn primary">Save Entry (+XP)</button>
+        <button id="btn-export-report" class="j-btn">Export Report (.md)</button>
+      </div>
+      ${sessionRxnLog.length ? `<div class="calc-card" style="margin-top:12px;"><div class="calc-title">Auto-Captured Session Reactions (Click Save to record)</div><div style="font-family:var(--mono);font-size:11px;color:#3f3f46;line-height:1.5;">${sessionRxnLog.slice(0, 6).map((x) => `• [${x.time}] ${x.text.replace(/</g, '&lt;')}`).join('<br/>')}</div></div>` : ''}
+    `;
+    document.getElementById('btn-export-report')?.addEventListener('click', () => {
+      const md = [
+        `# Alchemia Laboratory Report`,
+        `**Researcher Rank:** ${document.getElementById('hud-rank')?.textContent || 'Chem'} | **XP:** ${player.xp} | **Safety Score:** ${labSafetyScore}%`,
+        ``,
+        `## Auto-Captured Reactions (${sessionRxnLog.length})`,
+        ...(sessionRxnLog.length ? sessionRxnLog.map((r) => `- [${r.time}] ${r.text}`) : ['- None yet']),
+        ``,
+        `## Saved Lab Journal Notes (${journalEntries.length})`,
+        ...(journalEntries.length ? journalEntries.map((j) => `### ${j.date}\n${j.text}\n`) : ['No manual notes recorded.'])
+      ].join('\n');
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Alchemia_Lab_Report_${new Date().toISOString().slice(0, 10)}.md`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      player.notify('Exported Markdown Lab Report (.md)!', 'ach');
+    });
+    document.getElementById('btn-insert-rxn').addEventListener('click', () => {
+      const ta = document.getElementById('journal-input');
+      if (player.lastReactionSummary) {
+        ta.value = (ta.value ? ta.value + '\n' : '') + `[Observed] ${player.lastReactionSummary}`;
+      } else {
+        player.notify('Perform a reaction first to insert its live data.', 'warn');
+      }
+    });
+    document.getElementById('btn-save-journal').addEventListener('click', () => {
+      const ta = document.getElementById('journal-input');
+      const txt = ta.value.trim();
+      if (!txt) return;
+      journalEntries.unshift({ date: new Date().toLocaleString(), text: txt });
+      localStorage.setItem('alchemia_journal', JSON.stringify(journalEntries.slice(0, 40)));
+      player.unlockAchievement('journal_author');
+      renderBook();
+    });
+    return;
+  }
+
+  if (activeTab === 'ach') {
+    leftFolioEl.textContent = 'MILESTONES & BADGES';
+    rightFolioEl.textContent = 'CAREER PROFILE';
+    leftEl.innerHTML = ACHIEVEMENTS.map((a) => {
+      const done = player.unlockedAch.has(a.id);
+      return `
+        <div class="ach-card ${done ? 'unlocked' : ''}">
+          <div class="ach-title"><span>${done ? '★ ' : '☆ '}${a.title}</span><span class="ach-xp">+${a.xp} XP</span></div>
+          <div class="ach-desc">${a.desc}</div>
+        </div>
+      `;
+    }).join('');
+    rightEl.innerHTML = `
+      <div class="proto-title">Researcher Profile</div>
+      <div class="proto-eq">Rank: ${document.getElementById('hud-rank').textContent}  |  Total XP: ${player.xp}</div>
+      <div class="proto-desc">
+        Unlocked Milestones: <b>${player.unlockedAch.size} / ${ACHIEVEMENTS.length}</b><br/><br/>
+        Complete JEE qualitative salt tests, +1/+2 volumetric titrations, organic tests, Mystery Salt challenges, and high-energy demonstrations to earn XP!
+      </div>
+    `;
+    return;
+  }
+
+  if (activeTab === 'calc') {
+    leftFolioEl.textContent = 'STOICHIOMETRY & TITRATION SOLVER';
+    rightFolioEl.textContent = 'pH / pOH & INDICATOR LAB CALCULATOR';
+    leftEl.innerHTML = `
+      <div class="calc-card">
+        <div class="calc-title">Titration &amp; Dilution Equation (M₁V₁ = M₂V₂)</div>
+        <div class="calc-grid">
+          <div class="calc-field"><label>M₁ (mol/L)</label><input id="c-m1" type="number" step="0.1" value="3.0" /></div>
+          <div class="calc-field"><label>V₁ (mL)</label><input id="c-v1" type="number" step="1" value="25" /></div>
+          <div class="calc-field"><label>M₂ (mol/L)</label><input id="c-m2" type="number" step="0.1" value="2.0" /></div>
+        </div>
+        <div id="calc-dil-out" class="calc-out">V₂ Needed = 37.50 mL | Moles n = 0.0750 mol</div>
+      </div>
+      <div class="calc-card">
+        <div class="calc-title">Solute Mass Solver (m = M × V(L) × Molar Mass)</div>
+        <div class="calc-grid">
+          <div class="calc-field"><label>Molarity (M)</label><input id="c-sm" type="number" step="0.1" value="0.5" /></div>
+          <div class="calc-field"><label>Volume (mL)</label><input id="c-sv" type="number" step="5" value="250" /></div>
+          <div class="calc-field"><label>MM (g/mol)</label><input id="c-smm" type="number" step="0.5" value="158.0" /></div>
+        </div>
+        <div id="calc-mass-out" class="calc-out">Weigh 19.750 g solid solute cleanly on the Analytical Balance</div>
+      </div>
+    `;
+    rightEl.innerHTML = `
+      <div class="calc-card">
+        <div class="calc-title">Logarithmic pH / pOH / [H⁺] &amp; Indicator Predictor</div>
+        <div class="calc-grid" style="grid-template-columns: repeat(2, minmax(0, 1fr));">
+          <div class="calc-field"><label>Solution pH (0–14)</label><input id="c-ph" type="number" step="0.2" min="0" max="14" value="2.4" /></div>
+          <div class="calc-field"><label>Temperature (°C)</label><input id="c-temp" type="number" step="1" value="25" /></div>
+        </div>
+        <div id="calc-ph-out" class="calc-out"></div>
+      </div>
+      <div class="calc-card">
+        <div class="calc-title">Quick JEE Volumetric Reference Constants</div>
+        <div style="font-family:var(--mono);font-size:11.5px;color:#27272a;line-height:1.65;">
+          • R = 8.314 J·mol⁻¹·K⁻¹ = 0.0821 L·atm·mol⁻¹·K⁻¹<br/>
+          • Kw (25 °C) = 1.0 × 10⁻¹⁴ → pH + pOH = 14.00<br/>
+          • Phenolphthalein End-Point: pH 8.2 (Clear) → 10.0 (Magenta)<br/>
+          • Methyl Orange Transition: pH 3.1 (Red) → 4.4 (Yellow)<br/>
+          • Faraday Constant F = 96,485 C·mol⁻¹
+        </div>
+      </div>
+    `;
+    const updateCalc = () => {
+      const m1 = parseFloat(document.getElementById('c-m1').value) || 0;
+      const v1 = parseFloat(document.getElementById('c-v1').value) || 0;
+      const m2 = parseFloat(document.getElementById('c-m2').value) || 0.0001;
+      const mol = (m1 * v1) / 1000;
+      const v2 = (m1 * v1) / m2;
+      document.getElementById('calc-dil-out').textContent = `V₂ Needed = ${v2.toFixed(2)} mL  |  Moles n = ${mol.toFixed(4)} mol`;
+
+      const sm = parseFloat(document.getElementById('c-sm').value) || 0;
+      const sv = parseFloat(document.getElementById('c-sv').value) || 0;
+      const smm = parseFloat(document.getElementById('c-smm').value) || 0;
+      const grams = sm * (sv / 1000) * smm;
+      document.getElementById('calc-mass-out').textContent = `Weigh ${grams.toFixed(3)} g solid solute on Analytical Balance`;
+
+      const ph = Math.max(0, Math.min(14, parseFloat(document.getElementById('c-ph').value) || 0));
+      const poh = 14 - ph;
+      const hConc = Math.pow(10, -ph);
+      const univHex = ph < 3 ? '#ef4444' : ph < 5.5 ? '#f97316' : ph < 6.5 ? '#eab308' : ph < 7.8 ? '#22c55e' : ph < 10 ? '#06b6d4' : '#7c3aed';
+      const phen = ph >= 8.2 ? 'Magenta Pink' : 'Colorless';
+      const mo = ph < 3.2 ? 'Crimson Red' : ph < 4.5 ? 'Orange' : 'Golden Yellow';
+      document.getElementById('calc-ph-out').innerHTML =
+        `pOH = ${poh.toFixed(2)} | [H⁺] = ${hConc.toExponential(2)} M<br/>` +
+        `<span class="ph-swatch" style="background:${univHex}"></span>Universal Ind | Phenolphthalein: <b>${phen}</b> | Methyl Orange: <b>${mo}</b>`;
+    };
+    ['c-m1', 'c-v1', 'c-m2', 'c-sm', 'c-sv', 'c-smm', 'c-ph', 'c-temp'].forEach((id) => {
+      document.getElementById(id)?.addEventListener('input', updateCalc);
+    });
+    updateCalc();
+    return;
+  }
+
+  const cat = EXPERIMENT_CATEGORIES[Number(activeTab)] || EXPERIMENT_CATEGORIES[0];
+  leftFolioEl.textContent = `${cat.category.toUpperCase()} (${cat.items.length} PROTOCOLS)`;
+  rightFolioEl.textContent = 'STEP-BY-STEP EXPERIMENT PROTOCOL';
+
+  const pq = protoQuery.trim().toLowerCase();
+  const visibleExps = cat.items.filter((e) => !pq || `${e.title} ${e.equation} ${e.steps}`.toLowerCase().includes(pq));
+  if (!visibleExps.includes(selectedExp) && visibleExps.length > 0) selectedExp = visibleExps[0];
+
+  leftEl.innerHTML = `<input id="proto-search" class="book-search" placeholder="Search experiments in ${cat.category}..." value="${protoQuery.replace(/"/g, '&quot;')}" />`;
+  for (const exp of visibleExps) {
+    const item = document.createElement('div');
+    item.className = `book-item ${exp === selectedExp ? 'selected' : ''}`;
+    item.innerHTML = `<div class="book-item-title">${exp.title}</div><div class="book-item-eq">${exp.equation}</div>`;
+    item.addEventListener('click', () => { selectedExp = exp; renderBook(); });
+    leftEl.appendChild(item);
+  }
+  document.getElementById('proto-search').addEventListener('input', (e) => {
+    protoQuery = e.target.value;
+    renderBook();
+    const el = document.getElementById('proto-search');
+    if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+  });
+
+  const shelfName = { island: 'Central Island', salt: 'Salt Island', organic: 'Salt/Organic Island', hood: 'Fume Hood' };
+  const reqPills = (selectedExp.arSteps || [])
+    .map((s) => {
+      if (s.targetReagent && REAGENTS[s.targetReagent]) {
+        const r = REAGENTS[s.targetReagent];
+        return `<span class="need-pill">${r.formula} <span>(${shelfName[r.shelf] || 'Lab'})</span></span>`;
+      }
+      if (s.targetEquip) return `<span class="need-pill">${s.targetEquip.toUpperCase()} <span>(Apparatus)</span></span>`;
+      if (s.targetKind) return `<span class="need-pill">${s.targetKind.toUpperCase()}</span>`;
+      return '';
+    })
+    .filter(Boolean)
+    .join('');
+
+  const checklistHtml = (selectedExp.arSteps || [])
+    .map((s, idx) => `<div style="margin-bottom:5px;"><b>${idx + 1}.</b> ${s.text}</div>`)
+    .join('');
+
+  rightEl.innerHTML = `
+    <div class="proto-title">${selectedExp.title}</div>
+    <div class="proto-eq">${selectedExp.equation}</div>
+    ${reqPills ? `<div class="proto-needs">${reqPills}</div>` : ''}
+    <div class="proto-desc">${checklistHtml || selectedExp.steps}<br/><span style="color:#52525b;font-size:12px;">${selectedExp.steps}</span></div>
+    <div class="proto-actions">
+      <button id="btn-track-ar" class="btn-ar-guide">GUIDE ME WITH AI SMART GLASSES</button>
+      <button id="btn-jump-ar" class="btn-ar-jump">TELEPORT TO FIRST REAGENT &amp; START</button>
+    </div>
+  `;
+  document.getElementById('btn-track-ar').addEventListener('click', () => {
+    player.startGuidedExperiment(selectedExp);
+    player.pinBookAndPlay();
+  });
+  document.getElementById('btn-jump-ar').addEventListener('click', () => {
+    player.startGuidedExperiment(selectedExp);
+    player.pinBookAndPlay();
+    player.teleportNearTarget(player.arTargetEntity);
+  });
+}
+
+// Build Book Tabs
+EXPERIMENT_CATEGORIES.forEach((cat, idx) => {
+  const b = document.createElement('button');
+  b.className = `nb-tab ${idx === 0 ? 'active' : ''}`;
+  b.dataset.tab = String(idx);
+  b.textContent = idx === 0 ? 'JEE Salt' : idx === 1 ? '+1 / +2' : idx === 2 ? 'Organic' : 'Energetic';
+  b.addEventListener('click', () => { activeTab = idx; renderBook(); });
+  tabsEl.appendChild(b);
+});
+
+[
+  ['catalog', 'All Reactions'],
+  ['calc', 'Chem Calc'],
+  ['mystery', 'Mystery [?]'],
+  ['journal', 'Journal'],
+  ['ach', 'Badges']
+].forEach(([id, label]) => {
+  const b = document.createElement('button');
+  b.className = 'nb-tab';
+  b.dataset.tab = id;
+  b.textContent = label;
+  b.addEventListener('click', () => { activeTab = id; renderBook(); });
+  tabsEl.appendChild(b);
+});
+
+player.onAchievementChange = () => {
+  if (player.notebookOpen && activeTab === 'ach') renderBook();
+};
+renderBook();
+
+// Zone Teleport Buttons
+const zones = [
+  { name: 'Synthesis & Titration Island', x: 0, z: 2.25, yaw: 0 },
+  { name: 'Organic & JEE Salt Island', x: 0, z: 2.45, yaw: Math.PI },
+  { name: 'Analytical & Mystery Suite', x: -2.0, z: -7.2, yaw: 0 },
+  { name: 'Triple Walk-In Fume Hoods', x: 6.8, z: -7.2, yaw: 0 },
+  { name: 'Prep & Glassware Vault', x: -10.2, z: -0.5, yaw: Math.PI / 2 },
+  { name: 'Wet Sink & Safety Wash', x: 10.2, z: -0.5, yaw: -Math.PI / 2 }
+];
+const zoneBtns = document.getElementById('zone-buttons');
+zones.forEach((z) => {
+  const b = document.createElement('button');
+  b.className = 'zone-btn';
+  b.textContent = z.name;
+  b.addEventListener('click', () => player.teleportTo(z.x, z.z, z.yaw));
+  zoneBtns.appendChild(b);
+});
+
+// Smart Glasses GPS Finder
+const gpsSearchEl = document.getElementById('gps-search');
+const gpsResultsEl = document.getElementById('gps-results');
+const gpsTargets = entities.filter(
+  (e) => e.type === 'bottle' || e.type === 'equipment' || e.type === 'fumehood' || e.type === 'faucet' || e.type === 'flameloop'
+);
+
+function renderGpsResults(query = '') {
+  const q = query.trim().toLowerCase();
+  const filtered = gpsTargets
+    .filter((e) => {
+      if (!q) return true;
+      const hay = `${e.name} ${e.badge || ''} ${e.reagent?.formula || ''} ${e.reagent?.kind || ''}`.toLowerCase();
+      return hay.includes(q);
+    })
+    .slice(0, 24);
+
+  gpsResultsEl.innerHTML = '';
+  for (const ent of filtered) {
+    const btn = document.createElement('button');
+    btn.className = 'gps-item';
+    btn.innerHTML = `<div class="gps-item-name">${ent.name}</div><div class="gps-item-sub">${ent.badge || ent.type.toUpperCase()}</div>`;
+    btn.addEventListener('click', () => player.setGpsWaypoint(ent));
+    gpsResultsEl.appendChild(btn);
+  }
+}
+gpsSearchEl?.addEventListener('input', (e) => renderGpsResults(e.target.value));
+renderGpsResults('');
+
+// Graphics Quality Presets
+document.querySelectorAll('.q-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.q-btn').forEach((x) => x.classList.remove('active'));
+    btn.classList.add('active');
+    const q = btn.dataset.q;
+    if (q === 'low') {
+      renderer.shadowMap.enabled = false;
+      renderer.setPixelRatio(1);
+    } else if (q === 'med') {
+      renderer.shadowMap.enabled = true;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.15));
+    } else {
+      renderer.shadowMap.enabled = true;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35));
+    }
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    player.notify(`Graphics preset: ${q.toUpperCase()}`);
+  });
+});
+
+// UI Button Hooks (including Quick-Start Presets, Resume & Reset Lab!)
+let selectedQuickStart = 'free';
+const allExps = EXPERIMENT_CATEGORIES.flatMap((c) => c.items);
+const quickStartButtons = [
+  ['qs-free', 'free'],
+  ['qs-thermite', 'thermite'],
+  ['qs-titration', 'hcl_naoh'],
+  ['qs-luminol', 'luminol_glow']
+];
+quickStartButtons.forEach(([elId, presetId]) => {
+  const btn = document.getElementById(elId);
+  btn?.addEventListener('click', () => {
+    document.querySelectorAll('.qs-btn').forEach((x) => x.classList.remove('active'));
+    btn.classList.add('active');
+    selectedQuickStart = presetId;
+  });
+});
+
+document.getElementById('btn-enter-lab').addEventListener('click', () => {
+  if (selectedQuickStart !== 'free') {
+    const exp = allExps.find((e) => e.id === selectedQuickStart);
+    if (exp) {
+      player.startGuidedExperiment(exp);
+      player.teleportNearTarget(player.arTargetEntity);
+    }
+  }
+  player.lock();
+});
+document.getElementById('btn-resume-lab').addEventListener('click', () => player.lock());
+document.getElementById('btn-reset-lab').addEventListener('click', () => {
+  for (const v of vessels) {
+    v.mixture.clear();
+    v.updateVisuals();
+  }
+  waterBeaker.mixture.addReagent('H2O', 140);
+  waterBeaker.updateVisuals();
+  player.notify('All glassware rinsed and reset to clean laboratory state.');
+  player.lock();
+});
+document.getElementById('btn-open-guide-start').addEventListener('click', () => player.toggleNotebook(true));
+document.getElementById('btn-fullscreen').addEventListener('click', () => window.alchemiaDesktop?.toggleFullscreen());
+document.getElementById('btn-notebook-hud').addEventListener('click', () => player.toggleNotebook(true));
+document.getElementById('btn-close-notebook').addEventListener('click', () => player.toggleNotebook(false));
+document.getElementById('btn-pin-book').addEventListener('click', () => player.pinBookAndPlay());
+document.getElementById('btn-unpin-book').addEventListener('click', () => document.getElementById('pinned-book').classList.add('hidden'));
+document.getElementById('btn-visor-hud').addEventListener('click', () => player.toggleSmartGlasses());
+document.getElementById('btn-cinema-hud')?.addEventListener('click', () => {
+  player.cutscenesEnabled = !player.cutscenesEnabled;
+  const b = document.getElementById('btn-cinema-hud');
+  b.textContent = player.cutscenesEnabled ? 'CINEMA: ON' : 'CINEMA: OFF';
+  b.classList.toggle('active', player.cutscenesEnabled);
+  player.notify(player.cutscenesEnabled ? 'Reaction Close-Up Cutscenes: ON' : 'Reaction Close-Up Cutscenes: OFF (Fast Lab Mode)');
+});
+document.getElementById('btn-audio-hud')?.addEventListener('click', () => {
+  const muted = labAudio.toggleMute();
+  document.getElementById('btn-audio-hud').textContent = muted ? 'SOUND: OFF [K]' : 'SOUND: ON [K]';
+});
+document.getElementById('btn-map-hud').addEventListener('click', () => player.toggleMap(true));
+document.getElementById('btn-close-map').addEventListener('click', () => player.toggleMap(false));
+document.getElementById('btn-close-detail').addEventListener('click', () => player.toggleInspectDetail(false));
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// --- 8. Northwind Boot Loader ---
+const bootFill = document.getElementById('boot-bar-fill');
+const bootStatus = document.getElementById('boot-status');
+const bootLoader = document.getElementById('boot-loader');
+const controlsPanel = document.getElementById('controls-panel');
+
+renderer.compile(scene, camera);
+let bootIdx = 0;
+const bootSteps = [
+  [35, 'Compiling Sci-Fi Cleanroom PBR Textures, Borosilicate Glass & Volumetric VFX...'],
+  [70, 'Stocking 74 Reagents, Salts, Metals & Analytical Instruments...'],
+  [100, 'Calibrating Northwind AI Smart Glasses & Telemetry Wallboard...']
+];
+const bootTick = setInterval(() => {
+  if (bootIdx < bootSteps.length) {
+    const [pct, msg] = bootSteps[bootIdx++];
+    bootFill.style.width = `${pct}%`;
+    bootStatus.textContent = msg;
+  } else {
+    clearInterval(bootTick);
+    bootLoader.classList.add('hidden');
+    controlsPanel.classList.remove('hidden');
+    if (!localStorage.getItem('alchemia_onboarded')) {
+      openOnboarding(0);
+    }
+  }
+}, 220);
+
+// --- 8b. First-Launch Onboarding Wizard & Auto-Updater Hook ---
+const obModal = document.getElementById('onboarding-modal');
+let obStep = 0;
+let obExpId = 'fe_kscn';
+
+function renderOnboarding() {
+  for (let i = 0; i < 3; i++) {
+    document.getElementById(`ob-step-${i}`)?.classList.toggle('hidden', i !== obStep);
+  }
+  document.querySelectorAll('.ob-dot').forEach((d) => {
+    d.classList.toggle('active', Number(d.dataset.step) === obStep);
+  });
+  document.getElementById('btn-ob-back')?.classList.toggle('hidden', obStep === 0);
+  document.getElementById('btn-ob-free')?.classList.toggle('hidden', obStep !== 2);
+  const nextBtn = document.getElementById('btn-ob-next');
+  if (nextBtn) nextBtn.textContent = obStep === 2 ? 'START GUIDED EXPERIMENT →' : 'NEXT STEP →';
+  if (obStep === 2) {
+    const exp = allExps.find((e) => e.id === obExpId) || allExps[0];
+    const sum = document.getElementById('ob-summary-box');
+    if (sum && exp) {
+      sum.innerHTML = `<b>Selected Protocol:</b> ${exp.title}<br/><span style="font-family:var(--mono);color:#38bdf8;">${exp.equation}</span><br/><br/>${exp.steps}`;
+    }
+  }
+}
+
+function openOnboarding(step = 0) {
+  obStep = step;
+  renderOnboarding();
+  obModal?.classList.remove('hidden');
+}
+
+function closeOnboarding(markDone = true) {
+  if (markDone) localStorage.setItem('alchemia_onboarded', '1');
+  obModal?.classList.add('hidden');
+}
+
+document.querySelectorAll('.ob-track').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.ob-track').forEach((x) => x.classList.remove('active'));
+    btn.classList.add('active');
+    obExpId = btn.dataset.exp || 'fe_kscn';
+  });
+});
+
+document.getElementById('btn-ob-back')?.addEventListener('click', () => {
+  obStep = Math.max(0, obStep - 1);
+  renderOnboarding();
+});
+document.getElementById('btn-ob-skip')?.addEventListener('click', () => closeOnboarding(true));
+document.getElementById('btn-ob-free')?.addEventListener('click', () => {
+  closeOnboarding(true);
+  player.lock();
+});
+document.getElementById('btn-ob-next')?.addEventListener('click', () => {
+  if (obStep < 2) {
+    obStep++;
+    renderOnboarding();
+  } else {
+    closeOnboarding(true);
+    const exp = allExps.find((e) => e.id === obExpId);
+    if (exp) {
+      player.startGuidedExperiment(exp);
+      player.teleportNearTarget(player.arTargetEntity);
+    }
+    player.lock();
+  }
+});
+document.getElementById('btn-replay-tour')?.addEventListener('click', () => openOnboarding(0));
+
+const updateTextEl = document.getElementById('update-text');
+const updateBtnEl = document.getElementById('btn-update-action');
+let updateReadyToInstall = false;
+window.alchemiaDesktop?.onUpdateStatus?.((info) => {
+  if (!updateTextEl || !updateBtnEl) return;
+  if (info.state === 'checking') {
+    updateTextEl.textContent = `Desktop v${info.version} • Checking GitHub Releases for updates...`;
+  } else if (info.state === 'available') {
+    updateTextEl.textContent = `Downloading update v${info.nextVersion}...`;
+  } else if (info.state === 'progress') {
+    updateTextEl.textContent = `Downloading update: ${info.percent || 0}%`;
+  } else if (info.state === 'downloaded') {
+    updateReadyToInstall = true;
+    updateTextEl.textContent = `Update v${info.nextVersion} ready to install!`;
+    updateBtnEl.textContent = `Restart & Update`;
+    updateBtnEl.classList.add('ready');
+  } else if (info.state === 'latest') {
+    updateTextEl.textContent = `Desktop v${info.version} • Up to date (Auto-Updater Ready)`;
+  }
+});
+updateBtnEl?.addEventListener('click', () => {
+  if (updateReadyToInstall) window.alchemiaDesktop?.installUpdate?.();
+  else window.alchemiaDesktop?.checkForUpdates?.();
+});
+
+// --- 9. Main Render Loop ---
+const clock = new THREE.Clock();
+let elapsed = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, clock.getDelta());
+  elapsed += dt;
+
+  player.update(dt, elapsed);
+  vfxSystem.update(dt, camera);
+  for (const item of updatables) {
+    if (item.update) item.update(dt, elapsed, onReaction, vfxSystem);
+  }
+
+  renderer.render(scene, camera);
+}
+
+window.__alchemia = {
+  scene,
+  camera,
+  renderer,
+  player,
+  vessels,
+  entities,
+  vfxSystem,
+  envData
+};
+
+animate();

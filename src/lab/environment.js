@@ -1,0 +1,1047 @@
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { labAudio } from './audio.js';
+import {
+  createFloorTextures,
+  createBenchtopTextures,
+  createCabinetWoodTexture,
+  createWallUpperTextures,
+  createWallTileTextures,
+  createCeilingTexture,
+  createBrushedSteelTexture,
+  createPeriodicTableTexture,
+  createJeeChartTexture,
+  createDynamicLcd
+} from './textures.js';
+
+export function buildLabEnvironment(scene, renderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environment = envTex;
+  scene.environmentIntensity = 0.65;
+  scene.background = new THREE.Color(0x0f141c);
+  scene.fog = new THREE.FogExp2(0x111720, 0.014);
+
+  const colliders = [];
+  const placeSurfaces = [];
+  const interactables = [];
+  const benchRects = [];
+
+  const addCollider = (minX, maxX, minZ, maxZ) => colliders.push({ minX, maxX, minZ, maxZ });
+  const addSurface = (name, minX, maxX, minZ, maxZ, y) => placeSurfaces.push({ name, minX, maxX, minZ, maxZ, y });
+
+  // Warm eye-comfortable architectural lighting (optimized for steady 60 FPS)
+  const hemi = new THREE.HemisphereLight(0xcbd5e1, 0x1e2530, 0.72);
+  scene.add(hemi);
+
+  const keyLight = new THREE.DirectionalLight(0xfff1dc, 1.25);
+  keyLight.position.set(4.5, 7.8, 5.5);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.camera.near = 0.5;
+  keyLight.shadow.camera.far = 30;
+  keyLight.shadow.camera.left = -14;
+  keyLight.shadow.camera.right = 14;
+  keyLight.shadow.camera.top = 14;
+  keyLight.shadow.camera.bottom = -14;
+  keyLight.shadow.bias = -0.0005;
+  scene.add(keyLight);
+
+  for (const [lx, ly, lz] of [
+    [-6.0, 3.8, -3.5],
+    [6.0, 3.8, -3.5],
+    [0.0, 3.8, 4.5]
+  ]) {
+    const pt = new THREE.PointLight(0xffeed9, 13, 22, 1.4);
+    pt.position.set(lx, ly, lz);
+    scene.add(pt);
+  }
+
+  // PBR Materials
+  const floorTex = createFloorTextures();
+  const floorMat = new THREE.MeshStandardMaterial({
+    map: floorTex.map,
+    roughnessMap: floorTex.roughnessMap,
+    bumpMap: floorTex.bumpMap,
+    bumpScale: 0.01,
+    roughness: 0.48,
+    metalness: 0.08
+  });
+
+  const benchTex = createBenchtopTextures();
+  const benchtopMat = new THREE.MeshStandardMaterial({
+    map: benchTex.map,
+    roughnessMap: benchTex.roughnessMap,
+    bumpMap: benchTex.bumpMap,
+    bumpScale: 0.005,
+    roughness: 0.36,
+    metalness: 0.1
+  });
+
+  const woodTex = createCabinetWoodTexture();
+  const cabinetWoodMat = new THREE.MeshStandardMaterial({
+    map: woodTex.map,
+    bumpMap: woodTex.bumpMap,
+    bumpScale: 0.006,
+    roughness: 0.62,
+    metalness: 0.05
+  });
+
+  const wallUpTex = createWallUpperTextures();
+  const wallUpperMat = new THREE.MeshStandardMaterial({
+    map: wallUpTex.map,
+    bumpMap: wallUpTex.bumpMap,
+    bumpScale: 0.01,
+    roughness: 0.82,
+    metalness: 0.04
+  });
+
+  const wallTileTex = createWallTileTextures();
+  const wallTileMat = new THREE.MeshStandardMaterial({
+    map: wallTileTex.map,
+    bumpMap: wallTileTex.bumpMap,
+    bumpScale: 0.014,
+    roughness: 0.32,
+    metalness: 0.08
+  });
+
+  const ceilingMat = new THREE.MeshStandardMaterial({
+    map: createCeilingTexture(),
+    roughness: 0.86,
+    metalness: 0.04
+  });
+
+  const cabinetFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.55, metalness: 0.25 });
+
+  const steelTex = createBrushedSteelTexture();
+  const steelMat = new THREE.MeshStandardMaterial({
+    map: steelTex,
+    color: 0xc2ccd8,
+    roughness: 0.28,
+    metalness: 0.86
+  });
+
+  const brassMat = new THREE.MeshStandardMaterial({ color: 0xc99c4a, roughness: 0.25, metalness: 0.88 });
+  const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x141922, roughness: 0.42, metalness: 0.72 });
+
+  const glassWindowMat = new THREE.MeshPhysicalMaterial({
+    color: 0x93c5fd,
+    transparent: true,
+    opacity: 0.2,
+    roughness: 0.05,
+    metalness: 0.05,
+    clearcoat: 1.0,
+    reflectivity: 1.0,
+    envMapIntensity: 1.4,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+
+  // Floor & Ceiling (26m x 20m)
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(26.2, 20.2), floorMat);
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(26.2, 20.2), ceilingMat);
+  ceiling.rotation.x = Math.PI / 2;
+  ceiling.position.y = 4.2;
+  scene.add(ceiling);
+
+  // Overhead Industrial HVAC Ducts & Fire Suppression Pipes
+  for (const dz of [-5.2, 3.8]) {
+    const hvacDuct = new THREE.Mesh(new THREE.BoxGeometry(23.5, 0.28, 0.52), steelMat);
+    hvacDuct.position.set(0, 4.02, dz);
+    scene.add(hvacDuct);
+  }
+  const pipeMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.4, metalness: 0.6 });
+  const firePipe = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 24, 10), pipeMat);
+  firePipe.rotation.z = Math.PI / 2;
+  firePipe.position.set(0, 3.92, -0.8);
+  scene.add(firePipe);
+
+  // Warm 4000K Recessed LED Troffers with brushed dark-aluminum ceiling frames
+  const trofferMat = new THREE.MeshStandardMaterial({
+    color: 0xfef3c7,
+    emissive: 0xfde68a,
+    emissiveIntensity: 0.92
+  });
+  for (const tx of [-9.0, -3.0, 3.0, 9.0]) {
+    for (const tz of [-6.0, 0, 6.0]) {
+      const bezel = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.05, 0.73), darkMetalMat);
+      bezel.position.set(tx, 4.185, tz);
+      scene.add(bezel);
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.04, 0.64), trofferMat);
+      panel.position.set(tx, 4.172, tz);
+      scene.add(panel);
+    }
+  }
+
+  // Walls (Room: X in [-13, 13], Z in [-10, 10], Y in [0, 4.2])
+  const buildWall = (w, h, x, y, z, ry = 0) => {
+    const grp = new THREE.Group();
+    grp.position.set(x, y, z);
+    grp.rotation.y = ry;
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(w, h - 1.5, 0.18), wallUpperMat);
+    upper.position.y = 1.5 + (h - 1.5) / 2;
+    upper.receiveShadow = true;
+    grp.add(upper);
+
+    const lower = new THREE.Mesh(new THREE.BoxGeometry(w, 1.5, 0.2), wallTileMat);
+    lower.position.y = 0.75;
+    lower.receiveShadow = true;
+    grp.add(lower);
+
+    const chairRail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, 0.23), steelMat);
+    chairRail.position.y = 1.5;
+    grp.add(chairRail);
+
+    const baseboard = new THREE.Mesh(new THREE.BoxGeometry(w, 0.11, 0.24), darkMetalMat);
+    baseboard.position.y = 0.055;
+    grp.add(baseboard);
+    scene.add(grp);
+  };
+
+  buildWall(26.2, 4.2, 0, 0, -10.05, 0);
+  buildWall(26.2, 4.2, 0, 0, 10.05, Math.PI);
+  buildWall(20.2, 4.2, 13.05, 0, 0, -Math.PI / 2);
+
+  // Left Wall with Grand Cleanroom Observation Window
+  const leftGroup = new THREE.Group();
+  leftGroup.position.set(-13.05, 0, 0);
+  leftGroup.rotation.y = Math.PI / 2;
+  const lwLower = new THREE.Mesh(new THREE.BoxGeometry(20.2, 1.4, 0.2), wallTileMat);
+  lwLower.position.y = 0.7;
+  leftGroup.add(lwLower);
+  const lwTop = new THREE.Mesh(new THREE.BoxGeometry(20.2, 1.1, 0.2), wallUpperMat);
+  lwTop.position.y = 3.65;
+  leftGroup.add(lwTop);
+  const lwPillar1 = new THREE.Mesh(new THREE.BoxGeometry(5.1, 1.7, 0.2), wallUpperMat);
+  lwPillar1.position.set(-7.55, 2.25, 0);
+  leftGroup.add(lwPillar1);
+  const lwPillar2 = new THREE.Mesh(new THREE.BoxGeometry(5.1, 1.7, 0.2), wallUpperMat);
+  lwPillar2.position.set(7.55, 2.25, 0);
+  leftGroup.add(lwPillar2);
+  const windowGlass = new THREE.Mesh(new THREE.BoxGeometry(10.0, 1.7, 0.04), glassWindowMat);
+  windowGlass.position.set(0, 2.25, 0);
+  leftGroup.add(windowGlass);
+  for (const mx of [-5.0, -1.66, 1.66, 5.0]) {
+    const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.72, 0.14), darkMetalMat);
+    mullion.position.set(mx, 2.25, 0);
+    leftGroup.add(mullion);
+  }
+  scene.add(leftGroup);
+
+  const corridorBackdrop = new THREE.Mesh(
+    new THREE.PlaneGeometry(20.2, 4.2),
+    new THREE.MeshStandardMaterial({ color: 0x06101e, emissive: 0x0a2542, emissiveIntensity: 0.55 })
+  );
+  corridorBackdrop.rotation.y = Math.PI / 2;
+  corridorBackdrop.position.set(-15.8, 2.1, 0);
+  scene.add(corridorBackdrop);
+
+  // Cleanroom observation corridor depth: LN2 Cryo-Dewar columns, collars, valve manifolds & light fins
+  const corridorGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  const cryoFrostMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.72, metalness: 0.1 });
+  for (const cz of [-6.2, -2.1, 2.1, 6.2]) {
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.14, 24), darkMetalMat);
+    plinth.position.set(-14.6, 0.07, cz);
+    scene.add(plinth);
+    const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 2.35, 24), steelMat);
+    tank.position.set(-14.6, 1.32, cz);
+    scene.add(tank);
+    const dome = new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), cryoFrostMat);
+    dome.position.set(-14.6, 2.49, cz);
+    scene.add(dome);
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.022, 10, 24), darkMetalMat);
+    collar.rotation.x = Math.PI / 2;
+    collar.position.set(-14.6, 2.18, cz);
+    scene.add(collar);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.295, 0.008, 8, 24), corridorGlowMat);
+    halo.rotation.x = Math.PI / 2;
+    halo.position.set(-14.6, 1.95, cz);
+    scene.add(halo);
+    const neckValve = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.28, 12), brassMat);
+    neckValve.position.set(-14.6, 2.86, cz);
+    scene.add(neckValve);
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.04, 3.6, 0.08), corridorGlowMat);
+    fin.position.set(-15.6, 2.1, cz);
+    scene.add(fin);
+  }
+
+  // Reference Wall Posters on Back Wall (subtle backlit cleanroom panels so charts read across entire lab!)
+  const pTableTex = createPeriodicTableTexture();
+  const periodicPoster = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.0, 1.7),
+    new THREE.MeshStandardMaterial({
+      map: pTableTex,
+      emissive: 0xffffff,
+      emissiveMap: pTableTex,
+      emissiveIntensity: 0.42,
+      roughness: 0.35
+    })
+  );
+  periodicPoster.position.set(-5.8, 2.6, -9.92);
+  scene.add(periodicPoster);
+  const frame1 = new THREE.Mesh(new THREE.BoxGeometry(3.08, 1.78, 0.04), darkMetalMat);
+  frame1.position.set(-5.8, 2.6, -9.94);
+  scene.add(frame1);
+
+  const jeeTex = createJeeChartTexture();
+  const jeePoster = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.0, 1.7),
+    new THREE.MeshStandardMaterial({
+      map: jeeTex,
+      emissive: 0xffffff,
+      emissiveMap: jeeTex,
+      emissiveIntensity: 0.42,
+      roughness: 0.35
+    })
+  );
+  jeePoster.position.set(-2.0, 2.6, -9.92);
+  scene.add(jeePoster);
+  const frame2 = new THREE.Mesh(new THREE.BoxGeometry(3.08, 1.78, 0.04), darkMetalMat);
+  frame2.position.set(-2.0, 2.6, -9.94);
+  scene.add(frame2);
+
+  // Modular Sci-Fi Lab Bench Builder (Epoxy worktop + Anodized Titanium Cabinetry + Toe-Kick LED + Lab Stools)
+  const toeKickLedMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9 });
+  const stoolSeatMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.45, metalness: 0.2 });
+
+  const buildBench = (name, x, z, w, d) => {
+    const grp = new THREE.Group();
+    grp.position.set(x, 0, z);
+
+    // Recessed plinth toe-kick + subtle sci-fi blue floor underglow strip
+    const plinth = new THREE.Mesh(new THREE.BoxGeometry(w - 0.16, 0.09, d - 0.16), darkMetalMat);
+    plinth.position.y = 0.045;
+    grp.add(plinth);
+    const toeStrip = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, 0.014, d - 0.12), toeKickLedMat);
+    toeStrip.position.y = 0.082;
+    grp.add(toeStrip);
+
+    const body = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.79, d - 0.08), cabinetFrameMat);
+    body.position.y = 0.485;
+    body.castShadow = true;
+    body.receiveShadow = true;
+    grp.add(body);
+
+    const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.055, d), benchtopMat);
+    top.position.y = 0.905;
+    top.castShadow = true;
+    top.receiveShadow = true;
+    grp.add(top);
+
+    // Brushed steel marine-edge trim around epoxy benchtop
+    const trim = new THREE.Mesh(new THREE.BoxGeometry(w + 0.014, 0.016, d + 0.014), steelMat);
+    trim.position.y = 0.876;
+    grp.add(trim);
+
+    const bays = Math.max(2, Math.floor(w / 0.95));
+    const bayW = (w - 0.18) / bays;
+    for (let i = 0; i < bays; i++) {
+      const bx = -w / 2 + 0.09 + bayW * (i + 0.5);
+      for (const side of [-1, 1]) {
+        const zFace = side * ((d - 0.065) / 2);
+        const door = new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.06, 0.48, 0.025), cabinetWoodMat);
+        door.position.set(bx, 0.36, zFace);
+        grp.add(door);
+
+        const drawer = new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.06, 0.17, 0.025), cabinetWoodMat);
+        drawer.position.set(bx, 0.735, zFace);
+        grp.add(drawer);
+
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.014, 0.032), steelMat);
+        handle.position.set(bx, 0.735, zFace + side * 0.016);
+        grp.add(handle);
+
+        const lowerHandle = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.14, 0.032), steelMat);
+        lowerHandle.position.set(bx + bayW * 0.28, 0.48, zFace + side * 0.016);
+        grp.add(lowerHandle);
+      }
+    }
+
+    // Add rolling stainless pneumatic lab stools along large islands
+    if (w >= 6.0 && d >= 1.4) {
+      for (const [sx, sz] of [[-w * 0.28, d * 0.5 + 0.34], [w * 0.26, -d * 0.5 - 0.34]]) {
+        const stool = new THREE.Group();
+        stool.position.set(sx, 0, sz);
+        const seat = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.17, 0.055, 18), stoolSeatMat);
+        seat.position.y = 0.58;
+        stool.add(seat);
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.028, 0.46, 10), steelMat);
+        col.position.y = 0.34;
+        stool.add(col);
+        const footRing = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.008, 6, 18), steelMat);
+        footRing.rotation.x = Math.PI / 2;
+        footRing.position.y = 0.22;
+        stool.add(footRing);
+        for (let l = 0; l < 5; l++) {
+          const la = (l / 5) * Math.PI * 2;
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.022, 0.022), steelMat);
+          leg.rotation.y = la;
+          leg.position.set(Math.cos(la) * 0.1, 0.04, -Math.sin(la) * 0.1);
+          stool.add(leg);
+        }
+        grp.add(stool);
+      }
+    }
+
+    scene.add(grp);
+    benchRects.push({ name, x, z, w, d, kind: 'bench' });
+    addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2);
+    addSurface(name, x - w / 2 + 0.08, x + w / 2 - 0.08, z - d / 2 + 0.08, z + d / 2 - 0.08, 0.933);
+    return grp;
+  };
+
+  // Helper for Riser Shelf + Guard Rails + Benchtop Utility Gas/Vac/N2 Turrets
+  const addIslandRiser = (name, x, z, len) => {
+    for (const px of [-len * 0.45, -len * 0.15, len * 0.15, len * 0.45]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.52, 0.08), darkMetalMat);
+      post.position.set(x + px, 1.18, z);
+      scene.add(post);
+    }
+    const shelf = new THREE.Mesh(new THREE.BoxGeometry(len, 0.032, 0.38), benchtopMat);
+    shelf.position.set(x, 1.44, z);
+    shelf.castShadow = true;
+    shelf.receiveShadow = true;
+    scene.add(shelf);
+
+    // Brushed steel reagent guard rails on front and back of riser
+    for (const rz of [-0.18, 0.18]) {
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, len, 8), steelMat);
+      rail.rotation.z = Math.PI / 2;
+      rail.position.set(x, 1.505, z + rz);
+      scene.add(rail);
+    }
+
+    // Cool Cyan Under-Shelf LED Task Strip
+    const ledStrip = new THREE.Mesh(
+      new THREE.BoxGeometry(len - 0.2, 0.01, 0.04),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+    );
+    ledStrip.position.set(x, 1.422, z);
+    scene.add(ledStrip);
+
+    // Twin Brass/Chrome Dual-Port Gas & Vacuum Service Turrets at bench ends
+    for (const tx of [x - len / 2 - 0.18, x + len / 2 + 0.18]) {
+      const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.028, 0.14, 12), steelMat);
+      turret.position.set(tx, 1.0, z);
+      scene.add(turret);
+      const knob = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.014, 0.014), brassMat);
+      knob.position.set(tx, 1.08, z);
+      scene.add(knob);
+      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.01, 0.05, 8), brassMat);
+      nozzle.rotation.z = tx < x ? Math.PI / 3 : -Math.PI / 3;
+      nozzle.position.set(tx + (tx < x ? 0.025 : -0.025), 1.04, z);
+      scene.add(nozzle);
+    }
+
+    addSurface(name, x - len / 2 + 0.06, x + len / 2 - 0.06, z - 0.16, z + 0.16, 1.455);
+  };
+
+  // 1. Central Synthesis & Titration Island
+  buildBench('Synthesis & Titration Island', 0, 0.1, 7.6, 1.65);
+  addIslandRiser('Central Reagent Riser', 0, 0.1, 6.6);
+
+  // 2. Organic & JEE Salt Analysis Island
+  buildBench('Organic & Salt Analysis Island', 0, 4.4, 7.6, 1.55);
+  addIslandRiser('Salts & Organic Riser', 0, 4.4, 6.6);
+
+  // 3. Back Analytical Instrumentation Bench
+  buildBench('Analytical Instrumentation Bench', -3.4, -9.35, 10.6, 1.15);
+
+  // 4. Left Prep & Glassware Wall Bench
+  buildBench('Prep & Glassware Bench', -12.35, -0.5, 1.15, 10.5);
+
+  // 5. Right Wet Sink & Wash Bench
+  buildBench('Wet Sink Station', 12.35, -0.5, 1.15, 7.2);
+
+  // True 3D Countertop Drop-In Stainless Apron Sink (sits cleanly ON 0.933 so zero clipping with benchtop!)
+  const sinkGroup = new THREE.Group();
+  sinkGroup.position.set(12.3, 0.933, -0.5);
+  const sinkRimMat = steelMat;
+  const sinkWallMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.24, metalness: 0.88 });
+  // Tall 12.5 cm stainless outer apron walls + broad rear faucet ledge
+  const wallF = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.125, 0.98), sinkRimMat); wallF.position.set(-0.315, 0.0625, 0); sinkGroup.add(wallF);
+  const wallB = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.125, 0.98), sinkRimMat); wallB.position.set(0.32, 0.0625, 0); sinkGroup.add(wallB);
+  const wallL = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.125, 0.06), sinkRimMat); wallL.position.set(0, 0.0625, -0.46); sinkGroup.add(wallL);
+  const wallR = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.125, 0.06), sinkRimMat); wallR.position.set(0, 0.0625, 0.46); sinkGroup.add(wallR);
+  // Inner stainless basin floor cleanly above benchtop (y = +0.015 = world 0.948)
+  const basinFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(0.58, 0.014, 0.86),
+    new THREE.MeshPhysicalMaterial({ color: 0x334155, roughness: 0.12, metalness: 0.85, clearcoat: 0.75 })
+  );
+  basinFloor.position.set(-0.02, 0.015, 0);
+  sinkGroup.add(basinFloor);
+  const basinInnerBevel = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.004, 0.84), sinkWallMat);
+  basinInnerBevel.position.set(-0.02, 0.023, 0);
+  sinkGroup.add(basinInnerBevel);
+  const drainStrainer = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.008, 18), steelMat);
+  drainStrainer.position.set(0.08, 0.027, 0);
+  sinkGroup.add(drainStrainer);
+  const drainHole = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.01, 14), darkMetalMat);
+  drainHole.position.set(0.08, 0.029, 0);
+  sinkGroup.add(drainHole);
+  scene.add(sinkGroup);
+
+  // Wall-Mounted Framed Epoxied Glassware Drying Pegboard above Wet Sink
+  const pegFrame = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.76, 0.96), darkMetalMat);
+  pegFrame.position.set(12.94, 1.72, -0.5);
+  scene.add(pegFrame);
+  const pegBoard = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.7, 0.9), steelMat);
+  pegBoard.position.set(12.922, 1.72, -0.5);
+  scene.add(pegBoard);
+  const pegTrough = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.025, 0.92), steelMat);
+  pegTrough.position.set(12.89, 1.35, -0.5);
+  scene.add(pegTrough);
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 4; c++) {
+      const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.009, 0.13, 10), darkMetalMat);
+      peg.rotation.z = Math.PI / 3.2;
+      const py = 1.5 + r * 0.2;
+      const pz = -0.82 + c * 0.21;
+      peg.position.set(12.86, py, pz);
+      scene.add(peg);
+      // Hang clean drying glass flasks on selected pegs
+      if ((r === 1 && (c === 1 || c === 2)) || (r === 2 && c === 0)) {
+        const dryFlask = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.11, 18), glassWindowMat);
+        dryFlask.rotation.z = -Math.PI * 0.72;
+        dryFlask.position.set(12.82, py + 0.02, pz);
+        scene.add(dryFlask);
+      }
+    }
+  }
+
+  const faucetGroup = new THREE.Group();
+  faucetGroup.position.set(12.64, 1.058, -0.5);
+  const escutcheon = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.016, 0.28), steelMat);
+  escutcheon.position.set(0, 0.008, 0);
+  faucetGroup.add(escutcheon);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.28, 14), steelMat);
+  stem.position.y = 0.14;
+  faucetGroup.add(stem);
+  const arc = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.015, 10, 20, Math.PI), steelMat);
+  arc.position.set(-0.115, 0.28, 0);
+  faucetGroup.add(arc);
+  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.016, 0.05, 12), steelMat);
+  spout.position.set(-0.23, 0.255, 0);
+  faucetGroup.add(spout);
+  const aerator = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.015, 0.022, 12), brassMat);
+  aerator.position.set(-0.23, 0.224, 0);
+  faucetGroup.add(aerator);
+
+  // Hot & Cold wrist-blade control valves
+  for (const [hz, clr] of [[-0.095, 0x2563eb], [0.095, 0xdc2626]]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.016, 0.055, 10), steelMat);
+    post.position.set(0, 0.036, hz);
+    faucetGroup.add(post);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.01, 0.014), steelMat);
+    blade.position.set(-0.028, 0.064, hz);
+    faucetGroup.add(blade);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 8), new THREE.MeshBasicMaterial({ color: clr }));
+    cap.position.set(0, 0.066, hz);
+    faucetGroup.add(cap);
+  }
+
+  // Multi-layer realistic animated water jet with scrolling ripple streaks reaching cleanly to sink floor
+  const waterCanvas = document.createElement('canvas');
+  waterCanvas.width = 64;
+  waterCanvas.height = 128;
+  const wctx = waterCanvas.getContext('2d');
+  wctx.fillStyle = 'rgba(186, 230, 253, 0.35)';
+  wctx.fillRect(0, 0, 64, 128);
+  for (let i = 0; i < 18; i++) {
+    wctx.fillStyle = i % 2 === 0 ? 'rgba(255, 255, 255, 0.55)' : 'rgba(125, 211, 252, 0.42)';
+    wctx.fillRect((i * 11) % 60, (i * 19) % 100, 3, 28);
+  }
+  const waterFlowTex = new THREE.CanvasTexture(waterCanvas);
+  waterFlowTex.wrapS = waterFlowTex.wrapT = THREE.RepeatWrapping;
+  waterFlowTex.repeat.set(2, 2);
+
+  const waterOuterMat = new THREE.MeshPhysicalMaterial({
+    color: 0xdcf4ff,
+    map: waterFlowTex,
+    transparent: true,
+    opacity: 0.72,
+    roughness: 0.04,
+    metalness: 0.05,
+    clearcoat: 1.0,
+    depthWrite: false
+  });
+  const waterOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.019, 0.325, 14, 6, true), waterOuterMat);
+  waterOuter.position.set(-0.23, 0.058, 0);
+  waterOuter.visible = false;
+  faucetGroup.add(waterOuter);
+
+  const waterCore = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.005, 0.009, 0.325, 10),
+    new THREE.MeshBasicMaterial({ color: 0xe0f7ff, map: waterFlowTex, transparent: true, opacity: 0.85, depthWrite: false })
+  );
+  waterCore.position.set(-0.23, 0.058, 0);
+  waterCore.visible = false;
+  faucetGroup.add(waterCore);
+
+  const waterDrops = [];
+  const wDropGeo = new THREE.SphereGeometry(0.0055, 6, 6);
+  const wDropMat = new THREE.MeshBasicMaterial({ color: 0xe0f7ff, transparent: true, opacity: 0.88 });
+  for (let i = 0; i < 6; i++) {
+    const wd = new THREE.Mesh(wDropGeo, wDropMat);
+    wd.visible = false;
+    faucetGroup.add(wd);
+    waterDrops.push({ mesh: wd, phase: i / 6, ox: (Math.random() - 0.5) * 0.012, oz: (Math.random() - 0.5) * 0.012 });
+  }
+
+  const sinkRipple = new THREE.Mesh(
+    new THREE.RingGeometry(0.025, 0.052, 22),
+    new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.5, side: THREE.DoubleSide, depthWrite: false })
+  );
+  sinkRipple.rotation.x = -Math.PI / 2;
+  sinkRipple.position.set(-0.23, -0.098, 0);
+  sinkRipple.visible = false;
+  faucetGroup.add(sinkRipple);
+
+  scene.add(faucetGroup);
+
+  const faucetState = {
+    type: 'faucet',
+    name: 'Deionized Water Wash Faucet',
+    badge: 'WATER SUPPLY',
+    isOpen: false,
+    _splashTimer: 0,
+    _splashPos: new THREE.Vector3(12.41, 0.962, -0.5),
+    mesh: faucetGroup,
+    getDetails: () => `Status: ${faucetState.isOpen ? 'RUNNING (2.4 L/min DI Water)' : 'CLOSED'}\nAim while holding a vessel and press [E] or [Q] to rinse clean.`,
+    getActions: () => ['[E] Toggle Water / Rinse Vessel', '[Q] Rinse Held Vessel'],
+    interact: (player) => {
+      if (player.heldItem && player.heldItem.mixture) {
+        player.heldItem.mixture.clear();
+        player.heldItem.updateVisuals();
+        labAudio.playPour();
+        player.notify('Rinsed vessel clean with deionized water at the sink.');
+        return;
+      }
+      faucetState.isOpen = !faucetState.isOpen;
+      waterOuter.visible = faucetState.isOpen;
+      waterCore.visible = faucetState.isOpen;
+      sinkRipple.visible = faucetState.isOpen;
+      for (const wd of waterDrops) wd.mesh.visible = faucetState.isOpen;
+      labAudio.setWaterRunning(faucetState.isOpen, 1.0);
+      player.notify(`Sink water ${faucetState.isOpen ? 'turned ON' : 'turned OFF'}.`);
+    },
+    update: (dt, time, _onRxn, vfxSystem) => {
+      if (!faucetState.isOpen) return;
+      waterFlowTex.offset.y += dt * 4.2;
+      const pulse = 0.9 + Math.sin(time * 38) * 0.12 + Math.cos(time * 57) * 0.08;
+      waterOuter.scale.set(pulse, 1, 2 - pulse);
+      waterOuter.rotation.y += dt * 14;
+      waterCore.scale.set(0.85 + Math.cos(time * 44) * 0.18, 1, 0.85 + Math.sin(time * 44) * 0.18);
+      sinkRipple.scale.setScalar(1 + ((time * 2.4) % 1) * 2.1);
+      sinkRipple.material.opacity = 0.58 * (1 - ((time * 2.4) % 1));
+      for (const wd of waterDrops) {
+        wd.phase = (wd.phase + dt * 3.8) % 1;
+        wd.mesh.position.set(-0.23 + wd.ox, 0.215 - wd.phase * 0.31, wd.oz);
+        wd.mesh.scale.set(0.8, 1.5 + wd.phase * 0.8, 0.8);
+      }
+      faucetState._splashTimer += dt;
+      if (vfxSystem && faucetState._splashTimer >= 0.07) {
+        faucetState._splashTimer = 0;
+        vfxSystem.trigger('splash', faucetState._splashPos, 0xbae6fd, 4);
+        if (Math.random() < 0.4) vfxSystem.trigger('ripple', faucetState._splashPos, 0xe0f2fe, 1);
+      }
+    }
+  };
+  faucetGroup.traverse((c) => { c.userData.entity = faucetState; });
+  interactables.push(faucetState);
+
+  // 6. Triple Walk-In Chemical Fume Hoods (Hood A @ X=3.6, Hood B @ X=6.9, Energetic Hood C @ X=10.2)
+  const buildFumeHood = (label, hx, hz) => {
+    const hoodGroup = new THREE.Group();
+    hoodGroup.position.set(hx, 0, hz);
+
+    const hoodBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 1.2), cabinetFrameMat);
+    hoodBase.position.y = 0.45;
+    hoodBase.castShadow = true;
+    hoodGroup.add(hoodBase);
+
+    const hoodDeck = new THREE.Mesh(new THREE.BoxGeometry(2.54, 0.055, 1.15), benchtopMat);
+    hoodDeck.position.y = 0.925;
+    hoodDeck.receiveShadow = true;
+    hoodGroup.add(hoodDeck);
+
+    const hoodWallMat = new THREE.MeshStandardMaterial({ color: 0x3b4452, roughness: 0.55, metalness: 0.2 });
+    const hLeft = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.0, 1.15), hoodWallMat);
+    hLeft.position.set(-1.25, 1.95, 0);
+    hoodGroup.add(hLeft);
+    const hRight = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.0, 1.15), hoodWallMat);
+    hRight.position.set(1.25, 2.0 / 2 + 0.95, 0);
+    hoodGroup.add(hRight);
+    const hBack = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.0, 0.1), hoodWallMat);
+    hBack.position.set(0, 1.95, -0.52);
+    hoodGroup.add(hBack);
+    // Airfoil stainless front intake sill + slotted rear exhaust baffle + digital airflow bar
+    const airfoilSill = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.4, 10), steelMat);
+    airfoilSill.rotation.z = Math.PI / 2;
+    airfoilSill.position.set(0, 0.96, 0.56);
+    hoodGroup.add(airfoilSill);
+    for (const by of [1.22, 1.95, 2.6]) {
+      const slot = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.045, 0.04), darkMetalMat);
+      slot.position.set(0, by, -0.46);
+      hoodGroup.add(slot);
+    }
+    const flowLed = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.03, 0.02), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+    flowLed.position.set(0, 2.98, 0.59);
+    hoodGroup.add(flowLed);
+
+    // High-visibility Yellow Hazard Diamond Placard on Fume Hood side
+    const hazPlacard = new THREE.Mesh(
+      new THREE.BoxGeometry(0.11, 0.11, 0.012),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+    );
+    hazPlacard.rotation.z = Math.PI / 4;
+    hazPlacard.position.set(-1.12, 2.68, 0.59);
+    hoodGroup.add(hazPlacard);
+    const hTop = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.6, 1.2), cabinetFrameMat);
+    hTop.position.set(0, 3.22, 0);
+    hoodGroup.add(hTop);
+    const hDuct = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.72, 14), steelMat);
+    hDuct.position.set(0, 3.8, -0.15);
+    hoodGroup.add(hDuct);
+
+    const sashMesh = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.9, 0.03), glassWindowMat);
+    sashMesh.position.set(0, 2.08, 0.55);
+    hoodGroup.add(sashMesh);
+    const sashHandle = new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.04, 0.05), darkMetalMat);
+    sashHandle.position.set(0, -0.45, 0);
+    sashMesh.add(sashHandle);
+
+    const hoodLight = new THREE.PointLight(0xfff1d6, 2.2, 3.8);
+    hoodLight.position.set(0, 2.68, 0);
+    hoodGroup.add(hoodLight);
+
+    const switchBox = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.25, 0.07), darkMetalMat);
+    switchBox.position.set(1.3, 1.5, 0.54);
+    hoodGroup.add(switchBox);
+    const switchLed = new THREE.Mesh(
+      new THREE.SphereGeometry(0.025, 10, 10),
+      new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xef4444, emissiveIntensity: 1.4 })
+    );
+    switchLed.position.set(0, 0.05, 0.04);
+    switchBox.add(switchLed);
+
+    scene.add(hoodGroup);
+    benchRects.push({ name: label, x: hx, z: hz, w: 2.6, d: 1.2, kind: 'hood' });
+    addCollider(hx - 1.32, hx + 1.32, hz - 0.62, hz + 0.62);
+    addSurface(label, hx - 1.12, hx + 1.12, hz - 0.44, hz + 0.44, 0.955);
+
+    const state = {
+      type: 'fumehood',
+      equipKind: 'fumehood',
+      name: label,
+      badge: 'VENTILATION',
+      fanOn: false,
+      sashOpen: true,
+      mesh: switchBox,
+      getDetails: () => `Exhaust Fan: ${state.fanOn ? 'ACTIVE (120 FPM)' : 'STANDBY'}\nSash Position: ${state.sashOpen ? 'RAISED' : 'LOWERED'}`,
+      getActions: () => ['[E] Toggle Exhaust Fan & Sash'],
+      interact: (player) => {
+        state.fanOn = !state.fanOn;
+        state.sashOpen = !state.fanOn;
+        switchLed.material.color.setHex(state.fanOn ? 0x10b981 : 0xef4444);
+        switchLed.material.emissive.setHex(state.fanOn ? 0x10b981 : 0xef4444);
+        const hoodChip = document.getElementById('hud-hood-status');
+        if (hoodChip) {
+          hoodChip.textContent = state.fanOn ? 'Hood: ACTIVE' : 'Hood: OFF';
+          hoodChip.style.color = state.fanOn ? '#34d399' : '#cbd5e1';
+        }
+        player.notify(`${label} exhaust ${state.fanOn ? 'engaged & sash lowered' : 'turned off & sash raised'}.`);
+      },
+      update: (dt) => {
+        const targetY = state.sashOpen ? 2.08 : 1.56;
+        sashMesh.position.y += (targetY - sashMesh.position.y) * Math.min(1, dt * 6);
+      }
+    };
+    switchBox.traverse((c) => { c.userData.entity = state; });
+    interactables.push(state);
+    return state;
+  };
+
+  const fumeHoodState = buildFumeHood('Chemical Fume Hood A', 3.6, -9.35);
+  const hoodB = buildFumeHood('Energetic Reactions Hood B', 6.9, -9.35);
+  const hoodC = buildFumeHood('Containment Fume Hood C', 10.2, -9.35);
+  const hoodStates = [fumeHoodState, hoodB, hoodC];
+
+  // Floor Hazard Caution Strip marking Fume Hood containment perimeter
+  const hoodCautionStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(9.6, 0.065),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+  );
+  hoodCautionStrip.rotation.x = -Math.PI / 2;
+  hoodCautionStrip.position.set(6.9, 0.004, -8.52);
+  scene.add(hoodCautionStrip);
+
+  // 7. Emergency Safety Shower & Eyewash Station (Front-Right Corner)
+  const showerGrp = new THREE.Group();
+  showerGrp.position.set(12.0, 0, 6.8);
+  const greenMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.35, metalness: 0.4 });
+  const showerPole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.035, 2.65, 12), greenMat);
+  showerPole.position.y = 1.325;
+  showerGrp.add(showerPole);
+  const showerArm = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.55, 10), greenMat);
+  showerArm.rotation.z = Math.PI / 2;
+  showerArm.position.set(-0.27, 2.55, 0);
+  showerGrp.add(showerArm);
+  const showerHead = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.12, 14), steelMat);
+  showerHead.position.set(-0.52, 2.47, 0);
+  showerGrp.add(showerHead);
+  const eyewashBowl = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.12, 0.12, 14), steelMat);
+  eyewashBowl.position.set(-0.22, 1.02, 0);
+  showerGrp.add(eyewashBowl);
+  const pullRing = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.008, 8, 16), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.3 }));
+  pullRing.position.set(-0.48, 2.05, 0);
+  showerGrp.add(pullRing);
+  const safetyPad = new THREE.Mesh(
+    new THREE.RingGeometry(0.42, 0.52, 28),
+    new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide })
+  );
+  safetyPad.rotation.x = -Math.PI / 2;
+  safetyPad.position.set(-0.42, 0.005, 0);
+  showerGrp.add(safetyPad);
+  scene.add(showerGrp);
+  addCollider(11.65, 12.35, 6.5, 7.1);
+
+  const showerState = {
+    type: 'equipment',
+    equipKind: 'shower',
+    name: 'Emergency Deluge Shower & Eyewash',
+    badge: 'SAFETY DELUGE',
+    active: false,
+    _timer: 0,
+    _sprayPos: new THREE.Vector3(11.48, 2.38, 6.8),
+    mesh: showerGrp,
+    getDetails: () => `Status: ${showerState.active ? 'DELUGE ACTIVE' : 'STANDBY — Pull Ring to Test'}`,
+    getActions: () => ['[E] Pull Emergency Shower Ring'],
+    interact: (player) => {
+      showerState.active = !showerState.active;
+      labAudio.setWaterRunning(showerState.active, 1.2);
+      player.notify(`Emergency Safety Shower ${showerState.active ? 'ACTIVATED!' : 'shut off.'}`, showerState.active ? 'warn' : 'info');
+    },
+    update: (dt, _t, _r, vfxSystem) => {
+      if (!showerState.active || !vfxSystem) return;
+      showerState._timer += dt;
+      if (showerState._timer >= 0.06) {
+        showerState._timer = 0;
+        vfxSystem.trigger('splash', showerState._sprayPos, 0xbae6fd, 6);
+      }
+    }
+  };
+  showerGrp.traverse((c) => { c.userData.entity = showerState; });
+  interactables.push(showerState);
+
+  // Hazardous Waste Recovery Carboy beside Analytical Bench (X = 2.0, Z = -9.35)
+  const carboy = new THREE.Group();
+  carboy.position.set(2.05, 0, -9.35);
+  const carboyBody = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16, 0.16, 0.44, 16),
+    new THREE.MeshStandardMaterial({ color: 0xf1f5f9, transparent: true, opacity: 0.78, roughness: 0.35 })
+  );
+  carboyBody.position.y = 0.22;
+  carboy.add(carboyBody);
+  const carboyStripe = new THREE.Mesh(new THREE.CylinderGeometry(0.162, 0.162, 0.11, 16), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+  carboyStripe.position.y = 0.24;
+  carboy.add(carboyStripe);
+  const funnel = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.1, 14, 1, true), new THREE.MeshStandardMaterial({ color: 0xdc2626, side: THREE.DoubleSide }));
+  funnel.rotation.x = Math.PI;
+  funnel.position.y = 0.5;
+  carboy.add(funnel);
+  scene.add(carboy);
+
+  // 8. Pressurized Gas Cylinder Rack (N2, O2, H2) with Brass Regulators
+  const cylSpecs = [
+    { x: -10.4, color: 0x1e293b, label: 'N2' },
+    { x: -10.85, color: 0x166534, label: 'O2' },
+    { x: -11.3, color: 0x991b1b, label: 'H2' }
+  ];
+  for (const cs of cylSpecs) {
+    const cg = new THREE.Group();
+    cg.position.set(cs.x, 0, -9.45);
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.14, 0.14, 1.35, 16),
+      new THREE.MeshStandardMaterial({ color: cs.color, roughness: 0.35, metalness: 0.45 })
+    );
+    body.position.y = 0.675;
+    body.castShadow = true;
+    cg.add(body);
+    const dome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.14, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: cs.color, roughness: 0.35, metalness: 0.45 })
+    );
+    dome.position.y = 1.35;
+    cg.add(dome);
+    const valve = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.028, 0.14, 10), brassMat);
+    valve.position.y = 1.52;
+    cg.add(valve);
+    const gauge = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.025, 12), steelMat);
+    gauge.rotation.x = Math.PI / 2;
+    gauge.position.set(0.05, 1.55, 0.03);
+    cg.add(gauge);
+    scene.add(cg);
+  }
+  addCollider(-11.55, -10.15, -9.75, -9.15);
+
+  // 9. Wall-Mounted Live Reaction Telemetry Monitor (Back Wall X=1.0, Y=2.65, Z=-9.91)
+  const wallBoardLcd = createDynamicLcd(768, 300);
+  const updateWallBoard = (eq = 'READY • PERFORM A REACTION TO VIEW TELEMETRY', detail = '74 Reagents • 69+ Encyclopedia Reactions • JEE / +1 / +2 Suite') => {
+    wallBoardLcd.update((ctx, w, h) => {
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#dc2626';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(5, 5, w - 10, h - 10);
+      ctx.fillStyle = '#ef4444';
+      ctx.font = 'bold 21px Consolas, monospace';
+      ctx.fillText('NORTHWIND ALCHEMIA // LIVE REACTION TELEMETRY', 24, 42);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 26px Segoe UI, sans-serif';
+      ctx.fillText(eq.slice(0, 44), 24, 130);
+      if (eq.length > 44) ctx.fillText(eq.slice(44, 88), 24, 168);
+      ctx.fillStyle = '#a1a1aa';
+      ctx.font = '19px Consolas, monospace';
+      ctx.fillText(detail.slice(0, 62), 24, 248);
+    });
+  };
+  updateWallBoard();
+
+  const wallScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.1, 0.86),
+    new THREE.MeshBasicMaterial({ map: wallBoardLcd.texture })
+  );
+  wallScreen.position.set(1.0, 2.65, -9.91);
+  scene.add(wallScreen);
+  const wallScreenFrame = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.94, 0.05), darkMetalMat);
+  wallScreenFrame.position.set(1.0, 2.65, -9.94);
+  scene.add(wallScreenFrame);
+
+  // 10. Precision Ergonomic Micropipette Linear Stand & 96-Well Tip Box (matching real biotech labware!)
+  const pipStand = new THREE.Group();
+  pipStand.position.set(-3.45, 0.933, 0.58);
+  const pBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.016, 0.12), darkMetalMat);
+  pBase.position.y = 0.008;
+  pipStand.add(pBase);
+  for (const px of [-0.1, 0.1]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.23, 10), steelMat);
+    leg.position.set(px, 0.125, -0.02);
+    pipStand.add(leg);
+  }
+  const pRackBar = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.014, 0.026), steelMat);
+  pRackBar.position.set(0, 0.24, -0.02);
+  pipStand.add(pRackBar);
+  const pClrs = [0x0284c7, 0x38bdf8, 0xdc2626, 0xf4f4f5];
+  for (let i = 0; i < 4; i++) {
+    const px = -0.075 + i * 0.05;
+    const body = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.009, 0.006, 0.14, 10),
+      new THREE.MeshStandardMaterial({ color: pClrs[i], roughness: 0.3 })
+    );
+    body.position.set(px, 0.19, 0);
+    pipStand.add(body);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.0045, 0.055, 8), glassWindowMat);
+    tip.rotation.x = Math.PI;
+    tip.position.set(px, 0.095, 0);
+    pipStand.add(tip);
+    const plunger = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.028, 8), darkMetalMat);
+    plunger.position.set(px, 0.27, 0);
+    pipStand.add(plunger);
+  }
+  // Companion Cobalt 96-Well Pipette Tip Box
+  const tipBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.11, 0.048, 0.075),
+    new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.25 })
+  );
+  tipBox.position.set(0, 0.024, 0.12);
+  pipStand.add(tipBox);
+  scene.add(pipStand);
+
+  // 11. Structural Wall Pilasters / Sci-Fi Cyan Light Spine Columns (recessed flush with back/front wall so no bench clips)
+  const pilasterGlowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  for (const px of [-9.0, -3.0, 3.0, 9.0]) {
+    const colBack = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.2, 0.14), darkMetalMat);
+    colBack.position.set(px, 2.1, -10.04);
+    scene.add(colBack);
+    const colBackGlow = new THREE.Mesh(new THREE.BoxGeometry(0.025, 3.8, 0.015), pilasterGlowMat);
+    colBackGlow.position.set(px, 2.1, -9.965);
+    scene.add(colBackGlow);
+
+    const colFront = new THREE.Mesh(new THREE.BoxGeometry(0.3, 4.2, 0.14), darkMetalMat);
+    colFront.position.set(px, 2.1, 10.04);
+    scene.add(colFront);
+    const colFrontGlow = new THREE.Mesh(new THREE.BoxGeometry(0.025, 3.8, 0.015), pilasterGlowMat);
+    colFrontGlow.position.set(px, 2.1, 9.965);
+    scene.add(colFrontGlow);
+  }
+
+  // 12. Double Laboratory Entry Doors (Front Wall Z = +9.95)
+  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.45, 0.14), darkMetalMat);
+  doorFrame.position.set(0, 1.225, 9.96);
+  scene.add(doorFrame);
+  const doorLeafMat = new THREE.MeshStandardMaterial({ color: 0x263140, roughness: 0.42, metalness: 0.3 });
+  for (const sx of [-0.54, 0.54]) {
+    const leaf = new THREE.Mesh(new THREE.BoxGeometry(1.04, 2.34, 0.08), doorLeafMat);
+    leaf.position.set(sx, 1.18, 9.91);
+    scene.add(leaf);
+    const win = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.65, 0.095), glassWindowMat);
+    win.position.set(sx, 1.56, 9.91);
+    scene.add(win);
+    const pushBar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.045, 0.06), steelMat);
+    pushBar.position.set(sx, 1.02, 9.86);
+    scene.add(pushBar);
+  }
+
+  // 13. Overhead Articulated Fume Extraction Snorkel Hoods above Islands
+  for (const [sx, sz] of [[-2.5, 0.1], [2.4, 0.1], [-2.5, 4.4], [2.4, 4.4]]) {
+    const dropPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.5, 10), darkMetalMat);
+    dropPipe.position.set(sx, 3.42, sz);
+    scene.add(dropPipe);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.22, 14, 1, true), steelMat);
+    cone.position.set(sx, 2.6, sz);
+    scene.add(cone);
+  }
+
+  // 14. Wall-Mounted Fire Extinguisher & First Aid Cabinet (Right Wall near Safety Shower)
+  const extGroup = new THREE.Group();
+  extGroup.position.set(12.82, 0.85, 5.4);
+  const extCyl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.08, 0.08, 0.48, 14),
+    new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.3, metalness: 0.45 })
+  );
+  extGroup.add(extCyl);
+  const extTop = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.08, 10), darkMetalMat);
+  extTop.position.y = 0.27;
+  extGroup.add(extTop);
+  scene.add(extGroup);
+
+  const aidBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.14, 0.44, 0.36),
+    new THREE.MeshStandardMaterial({ color: 0xf4f4f5, roughness: 0.35 })
+  );
+  aidBox.position.set(12.88, 1.52, 5.4);
+  scene.add(aidBox);
+  const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.05, 0.16), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+  crossH.position.set(12.88, 1.52, 5.4);
+  scene.add(crossH);
+  const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.16, 0.05), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+  crossV.position.set(12.88, 1.52, 5.4);
+  scene.add(crossV);
+
+  return {
+    colliders,
+    placeSurfaces,
+    interactables,
+    benchRects,
+    fumeHoodState,
+    hoodStates,
+    isAnyHoodActive: () => hoodStates.some((h) => h.fanOn),
+    faucetState,
+    updateWallBoard
+  };
+}

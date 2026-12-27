@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Alchemia — 3D Chemistry Laboratory</title>
+    <script type="module" crossorigin src="./assets/index-CFtWG6Tm.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CVwOy3HY.css">
+  </head>
+  <body>
+    <canvas id="lab-canvas"></canvas>
+    <div id="hazard-vignette" class="hazard-vignette hidden"></div>
+
+    <!-- Cinematic Cutscene Letterbox Bars & Equation Banner -->
+    <div id="cutscene-bars" class="cutscene-bars hidden">
+      <div class="cs-bar top"></div>
+      <div class="cs-bar bottom">
+        <div id="cutscene-caption" class="cs-caption"></div>
+        <div class="cs-skip">[Space] Skip Cutscene</div>
+      </div>
+    </div>
+
+    <!-- Northwind Studio Loading / Pause / Resume Screen -->
+    <div id="overlay-screen" class="overlay visible">
+      <div class="splash-card">
+        <div class="splash-brand">
+          <img src="./logo.png" alt="Northwind Studio — Alchemia" class="brand-logo" />
+          <div class="brand-meta">
+            <div class="brand-kicker">NORTHWIND STUDIO</div>
+            <h1>ALCHEMIA</h1>
+            <p class="subtitle">3D Chemistry Laboratory Simulator • 74 Reagents • 72+ Encyclopedia Reactions</p>
+          </div>
+        </div>
+
+        <div id="boot-loader" class="boot-loader">
+          <div class="boot-bar-track"><div id="boot-bar-fill" class="boot-bar-fill"></div></div>
+          <div id="boot-status" class="boot-status">Initializing 3D Lab Engine &amp; Chemical Database...</div>
+        </div>
+
+        <div id="controls-panel" class="controls-panel hidden">
+          <div class="controls-grid">
+            <div class="ctrl-item"><kbd>W A S D</kbd><span>Walk &amp; Strafe (Shift = Sprint)</span></div>
+            <div class="ctrl-item"><kbd>E / L-Click</kbd><span>Pick Up / Place / Interact</span></div>
+            <div class="ctrl-item"><kbd>F / R-Click</kbd><span>Pour / Dispense / Flame Test</span></div>
+            <div class="ctrl-item"><kbd>1–6 / Scroll</kbd><span>Pour Volume (1–50 mL)</span></div>
+            <div class="ctrl-item"><kbd>I</kbd><span>Smart Glasses Deep-Dive Info</span></div>
+            <div class="ctrl-item"><kbd>C (Hold)</kbd><span>Precision Zoom</span></div>
+            <div class="ctrl-item"><kbd>T / Q / R</kbd><span>Swirl / Rinse / Drop or Refill</span></div>
+            <div class="ctrl-item"><kbd>L / V / M</kbd><span>Lab Book / AI Glasses / GPS Map</span></div>
+          </div>
+
+          <div class="quick-starts">
+            <span class="qs-label">QUICK-START SCENARIOS</span>
+            <div class="qs-row">
+              <button id="qs-free" class="qs-btn active">Free Exploration</button>
+              <button id="qs-thermite" class="qs-btn">Thermite Forge (Fume Hood)</button>
+              <button id="qs-titration" class="qs-btn">HCl–NaOH Titration</button>
+              <button id="qs-luminol" class="qs-btn">Luminol Chemiluminescence</button>
+            </div>
+          </div>
+
+          <div class="overlay-actions">
+            <button id="btn-enter-lab" class="btn-primary">ENTER LABORATORY</button>
+            <button id="btn-resume-lab" class="btn-primary hidden">RESUME LABORATORY</button>
+            <button id="btn-open-guide-start" class="btn-secondary">LAB BOOK [L]</button>
+            <button id="btn-replay-tour" class="btn-secondary">WELCOME TOUR</button>
+            <button id="btn-reset-lab" class="btn-secondary hidden">RESET ALL VESSELS</button>
+            <button id="btn-fullscreen" class="btn-secondary">FULLSCREEN [F11]</button>
+          </div>
+          <div id="update-banner" class="update-banner">
+            <span id="update-text">Desktop Edition v1.1.0 • Free &amp; Auto-Updating</span>
+            <button id="btn-update-action" class="update-btn" type="button">Check Updates</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FIRST-LAUNCH INTERACTIVE ONBOARDING WIZARD -->
+    <div id="onboarding-modal" class="onboarding-backdrop hidden">
+      <div class="onboarding-card">
+        <div class="ob-head">
+          <div>
+            <div class="brand-kicker">FIRST-TIME SETUP • ALCHEMIA DESKTOP v1.1.0</div>
+            <h2 id="ob-title">Welcome to Your 3D Chemistry Lab</h2>
+          </div>
+          <button id="btn-ob-skip" class="btn-close-sm">SKIP TOUR</button>
+        </div>
+
+        <div class="ob-progress-row">
+          <div class="ob-dot active" data-step="0">1. Choose Focus</div>
+          <div class="ob-dot" data-step="1">2. Core Controls</div>
+          <div class="ob-dot" data-step="2">3. First Experiment</div>
+        </div>
+
+        <div id="ob-step-0" class="ob-step">
+          <p class="ob-desc">Select what you are practicing today so AI Smart Glasses and Lab Book tailor your first lab session:</p>
+          <div class="ob-track-grid">
+            <button type="button" class="ob-track active" data-track="jee" data-exp="fe_kscn">
+              <div class="ob-track-title">JEE / NEET Qualitative</div>
+              <div class="ob-track-sub">Cation/Anion confirmatory tests, Brown Ring &amp; Unknown Salt Exams</div>
+            </button>
+            <button type="button" class="ob-track" data-track="board" data-exp="hcl_naoh">
+              <div class="ob-track-title">+1 / +2 Board Practicals</div>
+              <div class="ob-track-sub">Burette Titration Curves, Molarity Calc &amp; Tollens Mirror</div>
+            </button>
+            <button type="button" class="ob-track" data-track="research" data-exp="cu_nh3">
+              <div class="ob-track-title">Research &amp; Analytical</div>
+              <div class="ob-track-sub">UV-Vis Beer–Lambert, Liebig Distillation, HPLC–MS &amp; 1000× Scope</div>
+            </button>
+            <button type="button" class="ob-track" data-track="hobby" data-exp="thermite">
+              <div class="ob-track-title">Energetics &amp; Pyrotechnics</div>
+              <div class="ob-track-sub">Thermite Ignition, Potassium Flame, Volcano &amp; Luminol Glow</div>
+            </button>
+          </div>
+        </div>
+
+        <div id="ob-step-1" class="ob-step hidden">
+          <p class="ob-desc">You walk around a full-scale 3D lab with realistic glassware, fume hoods, and AI Smart Glasses guidance:</p>
+          <div class="ob-tour-grid">
+            <div class="ob-tip"><kbd>WASD + Mouse</kbd><span>Walk between Central Islands, Analytical Suite, Fume Hoods &amp; Wet Sink.</span></div>
+            <div class="ob-tip"><kbd>E / Left-Click</kbd><span>Pick up reagent bottles or glassware, place onto burners/stands, toggle switches.</span></div>
+            <div class="ob-tip"><kbd>F / Right-Click</kbd><span>Dispense reagents cleanly into vessels or dip Platinum/Thermocouple probes.</span></div>
+            <div class="ob-tip"><kbd>V &amp; L</kbd><span>Wear <b>AI Smart Glasses [V]</b> for live AR arrows, or open <b>Lab Book [L]</b> for 73 reactions &amp; Chem Calc!</span></div>
+          </div>
+        </div>
+
+        <div id="ob-step-2" class="ob-step hidden">
+          <p class="ob-desc">Your first guided experiment is armed! We will equip your <b>AI Smart Glasses</b> and walk you right up to Step 1.</p>
+          <div id="ob-summary-box" class="ob-summary-box"></div>
+        </div>
+
+        <div class="ob-foot">
+          <button id="btn-ob-back" class="btn-secondary hidden">BACK</button>
+          <div style="margin-left:auto;display:flex;gap:10px;">
+            <button id="btn-ob-free" class="btn-secondary hidden">ENTER FREE MODE</button>
+            <button id="btn-ob-next" class="btn-primary">NEXT STEP →</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Crisp Black / White / Red HUD -->
+    <div id="hud" class="hud hidden">
+      <div class="top-bar">
+        <div class="lab-title-chip">
+          <span class="dot-live"></span>
+          <span id="hud-rank">LAB APPRENTICE</span>
+          <span class="sep">/</span>
+          <span id="hud-xp">0 XP</span>
+          <span class="sep">/</span>
+          <span id="hud-zone">SYNTHESIS ISLAND</span>
+        </div>
+        <div class="top-right-chips">
+          <div class="chip" id="hud-fps">60 FPS</div>
+          <div class="chip" id="hud-pour">25 mL</div>
+          <div class="chip" id="hud-hood-status">HOOD: OFF</div>
+          <div class="chip" id="hud-safety">SAFE: 100%</div>
+          <button id="btn-cinema-hud" class="chip-btn active" title="Toggle close-up reaction cutscenes">CINEMA: ON</button>
+          <button id="btn-audio-hud" class="chip-btn" title="Press K to Mute/Unmute">SOUND: ON [K]</button>
+          <button id="btn-visor-hud" class="chip-btn" title="Press V">AI GLASSES [V]</button>
+          <button id="btn-map-hud" class="chip-btn" title="Press M">GPS &amp; MAP [M]</button>
+          <button id="btn-notebook-hud" class="chip-btn" title="Press L">LAB BOOK [L]</button>
+        </div>
+      </div>
+
+      <!-- AI SMART GLASSES AR SYSTEM -->
+      <div id="ar-visor" class="ar-visor hidden">
+        <!-- Visor Boot Starter Scanline Sequence -->
+        <div id="ar-boot-seq" class="ar-boot-seq hidden">
+          <div class="ar-scanline"></div>
+          <div class="ar-boot-box">
+            <div class="ar-boot-title">NORTHWIND OPTICS // AR VISOR OS v4.2</div>
+            <div class="ar-boot-sub">OPTICAL RETICLE LOCKED • CHEM-DB ONLINE (74 REAGENTS / 72 REACTIONS)</div>
+          </div>
+        </div>
+
+        <div class="ar-compass"><span id="ar-compass-dir">N</span><span class="ar-sep">|</span><span id="ar-bearing" class="ar-bearing">000°</span><span class="ar-sep">|</span><span>AR ONLINE</span></div>
+
+        <div class="ar-corner tl"></div>
+        <div class="ar-corner tr"></div>
+        <div class="ar-corner bl"></div>
+        <div class="ar-corner br"></div>
+
+        <!-- 3D Projected On-Screen Target Bracket -->
+        <div id="ar-world-marker" class="ar-world-marker hidden">
+          <div class="ar-bracket"></div>
+          <div class="ar-marker-tag">
+            <span id="ar-marker-name">FeCl₃</span>
+            <span id="ar-marker-dist" class="ar-marker-dist">2.1m</span>
+          </div>
+          <div id="ar-marker-hint" class="ar-marker-hint">Press [E] to pick up</div>
+        </div>
+
+        <!-- Off-Screen Edge Chevron -->
+        <div id="ar-edge-arrow" class="ar-edge-arrow hidden">
+          <span id="ar-edge-glyph" class="ar-edge-glyph">▶</span>
+          <span id="ar-edge-label">FeCl₃ • 3.4m</span>
+        </div>
+
+        <!-- Right-Side Tactical Radar + Step Assistant -->
+        <div class="ar-dock">
+          <div class="ar-radar-box">
+            <div class="ar-box-head">
+              <span>LAB RADAR</span>
+              <span id="ar-radar-target" class="ar-red-pill">IDLE</span>
+            </div>
+            <canvas id="ar-radar" width="210" height="162"></canvas>
+          </div>
+
+          <div class="ar-panel">
+            <div class="ar-header">
+              <span class="ar-tag">SMART GLASSES AI</span>
+              <span id="ar-exp-name" class="ar-exp-name">FREE EXPLORATION</span>
+            </div>
+            <div id="ar-context-action" class="ar-context-action">
+              Select a protocol in Lab Book [L] or lock a target in GPS [M].
+            </div>
+            <div id="ar-step-list" class="ar-step-list"></div>
+            <div id="ar-telemetry" class="ar-telemetry hidden">
+              <div class="ar-tele-row"><span id="ar-tele-ph">pH 7.00</span><span id="ar-tele-temp">22.0 °C</span><span id="ar-tele-haz">SAFE</span></div>
+              <div class="ar-ph-track"><div id="ar-ph-fill" class="ar-ph-fill"></div></div>
+            </div>
+            <div id="ar-predict" class="ar-predict hidden"></div>
+            <div id="ar-last-rxn" class="ar-last-rxn hidden"></div>
+            <div id="ar-look-bar" class="ar-look-bar hidden">
+              <span id="ar-look-name">SCAN: Beaker</span>
+              <span class="ar-look-keys">[I] INFO • [B/N] STEP • [X] GO</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pinned Mini-Book while actively working -->
+      <div id="pinned-book" class="pinned-book hidden">
+        <div class="pinned-head">
+          <span id="pinned-title">Experiment Guide</span>
+          <button id="btn-unpin-book" class="pinned-close">[Tab] Hide</button>
+        </div>
+        <div class="pinned-prog-track"><div id="pinned-prog-fill" class="pinned-prog-fill"></div></div>
+        <div id="pinned-eq" class="pinned-eq"></div>
+        <div id="pinned-steps" class="pinned-steps"></div>
+      </div>
+
+      <!-- Precision Crosshair -->
+      <div id="crosshair" class="crosshair">
+        <div class="reticle-ring"></div>
+        <div class="reticle-dot"></div>
+      </div>
+
+      <!-- Target Inspector Card -->
+      <div id="inspect-card" class="inspect-card hidden">
+        <div class="inspect-header">
+          <span id="inspect-name" class="inspect-name">250 mL Beaker</span>
+          <span id="inspect-badge" class="inspect-badge">GLASSWARE</span>
+        </div>
+        <div id="inspect-details" class="inspect-details"></div>
+        <div id="inspect-actions" class="inspect-actions"></div>
+      </div>
+
+      <!-- Held Item Card -->
+      <div id="held-card" class="held-card hidden">
+        <div class="held-label">IN HAND</div>
+        <div id="held-name" class="held-name">Erlenmeyer Flask</div>
+        <div id="held-contents" class="held-contents">Empty</div>
+        <div class="held-hint">[F] Dispense/Pour • [Scroll] Volume • [T] Swirl • [E] Place</div>
+      </div>
+
+      <div id="reaction-feed" class="reaction-feed"></div>
+
+      <div class="bottom-bar">
+        <b>[L]</b> Book &amp; Calc &nbsp;•&nbsp; <b>[V]</b> AI Glasses &nbsp;•&nbsp; <b>[I]</b> Inspect &nbsp;•&nbsp; <b>[M]</b> GPS Map &nbsp;•&nbsp; <b>[K]</b> Mute &nbsp;•&nbsp; <b>[Esc]</b> Pause/Resume
+      </div>
+    </div>
+
+    <!-- SMART GLASSES DEEP-DIVE DETAILS MODAL ([I] or Click) -->
+    <div id="ar-detail-modal" class="modal-backdrop hidden">
+      <div class="detail-panel">
+        <div class="modal-header">
+          <div>
+            <div class="brand-kicker" id="detail-badge">AR OBJECT SCAN</div>
+            <h2 id="detail-title">Reagent Details</h2>
+          </div>
+          <button id="btn-close-detail" class="btn-close-sm">RESUME [I / Esc]</button>
+        </div>
+        <div id="detail-body" class="detail-body"></div>
+      </div>
+    </div>
+
+    <!-- HALF-SCREEN REALISTIC OPEN BOOK -->
+    <div id="notebook-modal" class="book-dock hidden">
+      <div class="book-binding">
+        <div class="book-topbar">
+          <div class="book-tabs" id="notebook-tabs"></div>
+          <div class="book-top-actions">
+            <button id="btn-pin-book" class="book-btn-pin">PIN &amp; PLAY [Tab]</button>
+            <button id="btn-close-notebook" class="book-btn-close">CLOSE [L]</button>
+          </div>
+        </div>
+
+        <div class="book-spread">
+          <div class="book-page book-left">
+            <div class="page-folio" id="book-left-folio">ALCHEMIA LABORATORY MANUAL</div>
+            <div id="book-left-content" class="book-scroll"></div>
+          </div>
+          <div class="book-spine"></div>
+          <div class="book-page book-right">
+            <div class="page-folio" id="book-right-folio">EXPERIMENT PROTOCOL</div>
+            <div id="book-right-content" class="book-scroll"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lab GPS Finder, Zone Map & Graphics Settings -->
+    <div id="map-modal" class="modal-backdrop hidden">
+      <div class="map-panel">
+        <div class="modal-header">
+          <div>
+            <h2>SMART GLASSES GPS &amp; LAB NAVIGATOR</h2>
+            <p>Jump to any bench, lock Smart Glasses onto any chemical/instrument, or tune FPS</p>
+          </div>
+          <button id="btn-close-map" class="btn-close-sm">RESUME [M / Esc]</button>
+        </div>
+        <div class="map-body">
+          <div class="map-section">
+            <h3>1. Workbench Quick Jump</h3>
+            <div class="zone-buttons" id="zone-buttons"></div>
+          </div>
+          <div class="map-section">
+            <h3>2. Smart Glasses GPS Finder (65+ Reagents &amp; Equipment)</h3>
+            <input id="gps-search" type="text" class="gps-search" placeholder="Search reagent or instrument (e.g. FeCl3, Thermite, KMetal, CrO4, Centrifuge, Mystery)..." />
+            <div id="gps-results" class="gps-results"></div>
+          </div>
+          <div class="map-section">
+            <h3>3. Graphics Preset</h3>
+            <div class="quality-buttons">
+              <button class="q-btn" data-q="low">MAX FPS (No Shadows)</button>
+              <button class="q-btn active" data-q="med">BALANCED (1024px Shadows)</button>
+              <button class="q-btn" data-q="high">ULTRA PBR (Shadows + Bloom)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </body>
+</html>
