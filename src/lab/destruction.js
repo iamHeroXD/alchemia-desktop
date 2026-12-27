@@ -43,9 +43,10 @@ function makeScorchTexture() {
 }
 
 export class ProceduralDestructionSystem {
-  constructor(scene, placeSurfaces = []) {
+  constructor(scene, placeSurfaces = [], entities = null) {
     this.scene = scene;
     this.placeSurfaces = placeSurfaces;
+    this.entities = entities;
     this.maxShards = 180;
     this.shards = [];
     this.brokenVessels = [];
@@ -106,12 +107,42 @@ export class ProceduralDestructionSystem {
     const wp = vessel.mesh.getWorldPosition(new THREE.Vector3());
     const restY = this._findFloorY(wp.x, wp.z, 0.0);
 
-    // Hide intact vessel and record for respawn/reset
+    // Drain pending VFX BEFORE clearing mixture so user always sees the ignition/flash/smoke burst!
+    if (vfxSystem && vessel.mixture.pendingVfx?.length > 0) {
+      while (vessel.mixture.pendingVfx.length > 0) {
+        const ev = vessel.mixture.pendingVfx.shift();
+        vfxSystem.trigger(ev.kind, wp, ev.color, ev.count);
+      }
+    }
+
+    // Hide intact vessel and add clickable cleanup/replace marker at the broken glass spot
     vessel._shattered = true;
     vessel.mesh.visible = false;
     vessel.mixture.clear();
     vessel.updateVisuals();
-    this.brokenVessels.push({ vessel, respawnIn: 16.0 });
+
+    const cleanupGeo = new THREE.CylinderGeometry(0.085, 0.085, 0.06, 12);
+    const cleanupMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.08, depthWrite: false });
+    const cleanupMesh = new THREE.Mesh(cleanupGeo, cleanupMat);
+    cleanupMesh.position.set(wp.x, restY + 0.03, wp.z);
+    const entry = { vessel, respawnIn: 24.0, cleanupMesh, entity: null };
+    const cleanupEnt = {
+      type: 'broken_glass',
+      name: `Broken ${vessel.name}`,
+      badge: 'CLEANUP',
+      mesh: cleanupMesh,
+      getDetails: () => 'Thermal-shock / overpressure fracture.\nPress [E] to sweep shards & replace just this vessel.',
+      getActions: () => ['[E] Sweep & Replace Glassware'],
+      interact: (player) => {
+        this.restoreVessel(entry);
+        player.notify(`Swept broken shards and replaced ${vessel.name}.`);
+      }
+    };
+    cleanupMesh.userData.entity = cleanupEnt;
+    entry.entity = cleanupEnt;
+    this.scene.add(cleanupMesh);
+    if (this.entities) this.entities.push(cleanupEnt);
+    this.brokenVessels.push(entry);
 
     // Spawn 24 procedurally tumbled faceted borosilicate glass shards
     const count = 24;
@@ -169,10 +200,25 @@ export class ProceduralDestructionSystem {
     return true;
   }
 
+  restoreVessel(bv) {
+    bv.vessel._shattered = false;
+    bv.vessel.mesh.visible = true;
+    if (bv.cleanupMesh) {
+      this.scene.remove(bv.cleanupMesh);
+      bv.cleanupMesh.geometry.dispose();
+      bv.cleanupMesh.material.dispose();
+    }
+    if (bv.entity && this.entities) {
+      const idx = this.entities.indexOf(bv.entity);
+      if (idx !== -1) this.entities.splice(idx, 1);
+    }
+    const bi = this.brokenVessels.indexOf(bv);
+    if (bi !== -1) this.brokenVessels.splice(bi, 1);
+  }
+
   restoreAll() {
-    for (const bv of this.brokenVessels) {
-      bv.vessel._shattered = false;
-      bv.vessel.mesh.visible = true;
+    for (const bv of [...this.brokenVessels]) {
+      this.restoreVessel(bv);
     }
     this.brokenVessels = [];
     for (const sh of this.shards) {
@@ -194,9 +240,7 @@ export class ProceduralDestructionSystem {
       const bv = this.brokenVessels[i];
       bv.respawnIn -= dt;
       if (bv.respawnIn <= 0) {
-        bv.vessel._shattered = false;
-        bv.vessel.mesh.visible = true;
-        this.brokenVessels.splice(i, 1);
+        this.restoreVessel(bv);
       }
     }
 

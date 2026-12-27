@@ -351,6 +351,7 @@ export function createRaymarchedFlame(radius = 0.038, height = 0.145, colorHex =
 
       void main() {
         vec3 ro = vLocalCam;
+        if (length(ro) > 12.0) discard;
         vec3 rd = normalize(vLocalPos - vLocalCam);
         float maxDist = uRadius * 3.2;
         float startDist = max(0.0, length(vLocalPos - ro) - maxDist * 0.55);
@@ -438,6 +439,7 @@ export function createRaymarchedPlasmaOrb(radius = 0.095) {
 
       void main() {
         vec3 ro = vLocalCam;
+        if (length(ro) > 12.0) discard;
         vec3 rd = normalize(vLocalPos - vLocalCam);
         float tCenter = dot(-ro, rd);
         vec3 col = vec3(0.0);

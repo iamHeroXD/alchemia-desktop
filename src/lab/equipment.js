@@ -84,18 +84,29 @@ function createRoundedBoxGeo(w, h, d, r = 0.012) {
 function getBoroMat() {
   if (!sharedBoroMat) {
     sharedBoroMat = new THREE.MeshPhysicalMaterial({
-      color: 0xebf8ff,
+      color: 0xd9eee9,
       transparent: true,
-      opacity: 0.28,
-      roughness: 0.04,
-      metalness: 0.06,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.02,
-      reflectivity: 1.0,
-      envMapIntensity: 2.1,
+      opacity: 0.25,
+      roughness: 0.08,
+      metalness: 0.04,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.06,
+      reflectivity: 0.72,
+      envMapIntensity: 1.05,
       side: THREE.DoubleSide,
       depthWrite: false
     });
+    // Optical borosilicate Fresnel rim thickness tint (subtle green-cyan edge without slow transmission pass)
+    sharedBoroMat.customProgramCacheKey = () => 'boro_rim_v1';
+    sharedBoroMat.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `float _boroF = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.6);
+         outgoingLight = mix(outgoingLight, vec3(0.62, 0.86, 0.84), _boroF * 0.45);
+         diffuseColor.a = clamp(diffuseColor.a + _boroF * 0.42, 0.14, 0.78);
+         #include <opaque_fragment>`
+      );
+    };
   }
   return sharedBoroMat;
 }
@@ -635,11 +646,11 @@ export function createVessel(kind, position, labelOverride = null) {
       }
 
       if (mixture.has('LuminolGlow', 2)) {
-        liquidMat.emissive.setHex(0x0284c7);
-        liquidMat.emissiveIntensity = 0.95;
+        liquidMat.emissive.setHex(0x0369a1);
+        liquidMat.emissiveIntensity = 0.68;
       } else if (mixture.flashTimer > 0) {
         liquidMat.emissive.setHex(mixture.flashColor);
-        liquidMat.emissiveIntensity = 0.65;
+        liquidMat.emissiveIntensity = 0.46;
       } else {
         liquidMat.emissiveIntensity = 0;
       }
@@ -736,7 +747,12 @@ export function createVessel(kind, position, labelOverride = null) {
         }
       }
     },
-    getDetails: () => mixture.getSummaryLines().join('\n'),
+    getDetails: () => {
+      const lines = mixture.getSummaryLines();
+      const stoich = mixture.getStoichiometrySummary?.();
+      if (stoich) lines.push(stoich);
+      return lines.join('\n');
+    },
     getActions: (player) => {
       if (player.heldItem && player.heldItem !== vessel) {
         if (player.heldItem.type === 'bottle') return [`[F] Dispense ${player.heldItem.reagent.formula} (${player.pourVolume} mL)`, '[E] Place / Swap'];

@@ -30,6 +30,10 @@ export class ChemicalMixture {
     this.lastReactionLog = '';
     this.lastEquation = '';
     this.pendingVfx = []; // { kind, color, count }
+    this.isDetonation = false; // True ONLY for real overpressure/explosive failures (split from achievement tags!)
+    this.detonationReason = '';
+    this.detonationDelay = 0.75;
+    this.completedReactions = new Set(); // Latches heated one-shot reactions so they never spam per frame
     this.mysteryTag = null; // optional hidden mystery salt ID
   }
 
@@ -70,6 +74,9 @@ export class ChemicalMixture {
     this.lastEquation = '';
     this.mysteryTag = null;
     this.pendingVfx = [];
+    this.isDetonation = false;
+    this.detonationReason = '';
+    this.completedReactions.clear();
     this.color.setHex(0xcbe9f7);
     this.displayColor.setHex(0xcbe9f7);
     this.opacity = 0.22;
@@ -77,6 +84,29 @@ export class ChemicalMixture {
 
   emitVfx(kind, color = 0xffaa00, count = 16) {
     this.pendingVfx.push({ kind, color, count });
+  }
+
+  queueDetonation(reason, delay = 0.75) {
+    this.isDetonation = true;
+    this.detonationReason = reason;
+    this.detonationDelay = delay;
+  }
+
+  getStoichiometrySummary() {
+    const entries = Object.entries(this.components)
+      .filter(([id, vol]) => vol > 0.05 && REAGENTS[id])
+      .map(([id, vol]) => {
+        const r = REAGENTS[id];
+        const moles = (r.molarity || 0) * (vol / 1000);
+        return { id, formula: r.formula, vol, moles };
+      })
+      .sort((a, b) => a.moles - b.moles);
+    if (entries.length === 0) return '';
+    const reacting = entries.filter((e) => e.id !== 'H2O' && e.moles > 0);
+    if (reacting.length === 0) return '';
+    const lim = reacting[0];
+    const estDh = this.flashTimer > 0 ? 'ΔH ≈ −420 to −850 kJ/mol (Exothermic)' : this.temperature > 32 ? 'ΔH < 0 (Exothermic)' : '';
+    return `Limiting: ${lim.formula} (${(lim.moles * 1000).toFixed(1)} mmol)${estDh ? ' • ' + estDh : ''}`;
   }
 
   addReagent(reagentId, amountMl = 20, sourceTemp = 22.0, onReaction = null) {
@@ -730,9 +760,13 @@ export class ChemicalMixture {
       this.bubbleRate = 1.0; this.steamRate = 1.0; this.fumeRate = 0.85; this.fumeColor = 0xf8fafc;
       this.flashTimer = 3.8; this.flashColor = 0xfbbf24;
       this.emitVfx('explosion', 0xfbbf24, 1);
+      if (naG >= 2.2 && this.totalVolumeMl < 28) {
+        this.queueDetonation('Large Sodium charge in small vessel caused hydrogen overpressure!', 0.8);
+      }
       notify('EXOTHERMIC BURST: 2 Na + 2 H₂O → 2 NaOH + H₂↑ + Golden Sparks!', 'warn', 'energetic_blast');
     }
     if ((this.solidGrams.KMetal || 0) > 0.1 && hasWatery) {
+      const kG = this.solidGrams.KMetal;
       delete this.solidGrams.KMetal; delete this.components.KMetal;
       this.components.KOH = (this.components.KOH || 0) + 22;
       this.temperature = 101.5;
@@ -740,6 +774,9 @@ export class ChemicalMixture {
       this.flashTimer = 4.4; this.flashColor = 0xd946ef;
       this.emitVfx('explosion', 0xe879f9, 1);
       this.emitVfx('vaporPlume', 0xf3e8ff, 1);
+      if (kG >= 1.8 && this.totalVolumeMl < 28) {
+        this.queueDetonation('Large Potassium charge in small vessel ignited H₂ detonation!', 0.75);
+      }
       notify('ALKALI IGNITION: 2 K + 2 H₂O → 2 KOH + H₂↑ + Lilac Fireball!', 'warn', 'energetic_blast');
     }
 
@@ -1005,7 +1042,8 @@ export class ChemicalMixture {
         if (this.temperature > 48 && this.has('KMnO4', 1) && this.has('H2C2O4', 2)) {
           this.evaluateReactions(onReaction); this.recomputeVisuals();
         }
-        if (this.temperature > 58 && this.has('Ethanol', 2) && this.has('CH3COOH', 2) && this.has('H2SO4', 1)) {
+        if (!this.completedReactions.has('fischer_ester') && this.temperature > 58 && this.has('Ethanol', 2) && this.has('CH3COOH', 2) && this.has('H2SO4', 1)) {
+          this.completedReactions.add('fischer_ester');
           const amt = Math.min(this.components.Ethanol, this.components.CH3COOH) * 0.6;
           this.consume('Ethanol', amt); this.consume('CH3COOH', amt);
           this.components.H2O = (this.components.H2O || 0) + amt * 1.4;
@@ -1014,8 +1052,9 @@ export class ChemicalMixture {
           this.recomputeVisuals();
           if (onReaction) onReaction('Fischer Esterification: Sweet-smelling Ethyl Acetate synthesized!', 'rxn', null, this.lastEquation);
         }
-        // Colored Alcohol Flame Beaker (Ethanol + Metal Ion > 62 C)
-        if (this.temperature > 62 && this.has('Ethanol', 4) && !this.has('CH3COOH', 1)) {
+        // Colored Alcohol Flame Beaker (Ethanol + Metal Ion > 62 C — latched once lit!)
+        if (!this.completedReactions.has('alcohol_flame') && this.temperature > 62 && this.has('Ethanol', 4) && !this.has('CH3COOH', 1)) {
+          this.completedReactions.add('alcohol_flame');
           const fCol = this.getFlameColorHex() || 0x38bdf8;
           this.consume('Ethanol', Math.min(this.components.Ethanol, 12));
           this.flashTimer = 5.4;
@@ -1025,9 +1064,10 @@ export class ChemicalMixture {
           const fName = fCol === 0x22ff99 || fCol === 0x2dd4bf ? 'EMERALD COPPER' : fCol === 0xef4444 || fCol === 0xf43f5e ? 'CRIMSON STRONTIUM' : 'COBALT ALCOHOL';
           this.lastEquation = `C₂H₅OH + O₂ —[${fName} ION]→ Colored Spectral Fire`;
           this.recomputeVisuals();
-          if (onReaction) onReaction(`${fName} FIRE TORCH: Ethanol ignites with spectral emission!`, 'warn', 'energetic_blast', this.lastEquation);
+          if (onReaction) onReaction(`${fName} FIRE TORCH: Ethanol ignites with spectral emission!`, 'rxn', 'energetic_blast', this.lastEquation);
         }
-        if (this.temperature > 70 && this.precipitates.some((p) => p.formula === 'Cu(OH)₂')) {
+        if (!this.completedReactions.has('cuoh2_dehyd') && this.temperature > 70 && this.precipitates.some((p) => p.formula === 'Cu(OH)₂')) {
+          this.completedReactions.add('cuoh2_dehyd');
           const cuoh = this.precipitates.find((p) => p.formula === 'Cu(OH)₂');
           cuoh.name = 'Copper(II) Oxide'; cuoh.formula = 'CuO'; cuoh.color = 0x111827;
           if (onReaction) onReaction('Thermal Dehydration: Cu(OH)₂(Blue) —[Δ]→ CuO(Black) + H₂O', 'rxn', null);
@@ -1064,6 +1104,7 @@ export class ChemicalMixture {
           this.emitVfx('vaporPlume', 0xd4d4d8, 1);
           this.addPrecipitate('Potassium Sulfide Ash', 'K₂S/K₂CO₃', 0x27272a, 1.9);
           this.lastEquation = '2 KNO₃ + S + 3 C → K₂S + N₂↑ + 3 CO₂↑';
+          this.queueDetonation('Black Powder rapid gas overpressure!', 0.85);
           this.recomputeVisuals();
           if (onReaction) onReaction('BLACK POWDER DEFLAGRATION: 2 KNO₃ + S + 3 C → Flash, Sparks & Smoke!', 'warn', 'energetic_blast', this.lastEquation);
         }

@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Alchemia — 3D Chemistry Laboratory</title>
-    <script type="module" crossorigin src="./assets/index-CQ1UC1F0.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CVwOy3HY.css">
+    <script type="module" crossorigin src="./assets/index-Br8WFLoH.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CaOO6-wZ.css">
   </head>
   <body>
     <canvas id="lab-canvas"></canvas>
@@ -68,10 +68,25 @@
             <button id="btn-fullscreen" class="btn-secondary">FULLSCREEN [F11]</button>
           </div>
           <div id="update-banner" class="update-banner">
-            <span id="update-text">Desktop Edition v1.2.0 • Free &amp; Auto-Updating</span>
+            <span id="update-text">Desktop Edition v1.3.0 • Free &amp; Auto-Updating</span>
             <button id="btn-update-action" class="update-btn" type="button">Check Updates</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- Searchable Quick Inventory Dock (Ctrl+K) -->
+    <div id="inventory-dock" class="onboarding-backdrop hidden">
+      <div class="onboarding-card" style="max-width:560px;padding:20px;">
+        <div class="ob-head" style="margin-bottom:12px;">
+          <div>
+            <div class="brand-kicker">QUICK FIND • 74 REAGENTS &amp; APPARATUS</div>
+            <h2 style="font-size:18px;margin:2px 0 0;">Search Lab Inventory [Ctrl+K]</h2>
+          </div>
+          <button id="btn-close-dock" class="btn-close-sm">ESC</button>
+        </div>
+        <input id="dock-search" type="text" placeholder="Type formula, reagent, or instrument (e.g., KMnO4, Na, Burette, Thermite)..." style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #3f3f46;background:#09090b;color:#f8fafc;font-size:13px;outline:none;margin-bottom:12px;" />
+        <div id="dock-results" style="max-height:300px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;"></div>
       </div>
     </div>
 
@@ -80,7 +95,7 @@
       <div class="onboarding-card">
         <div class="ob-head">
           <div>
-            <div class="brand-kicker">FIRST-TIME SETUP • ALCHEMIA DESKTOP v1.2.0</div>
+            <div class="brand-kicker">FIRST-TIME SETUP • ALCHEMIA DESKTOP v1.3.0</div>
             <h2 id="ob-title">Welcome to Your 3D Chemistry Lab</h2>
           </div>
           <button id="btn-ob-skip" class="btn-close-sm">SKIP TOUR</button>
@@ -153,13 +168,19 @@
         <div class="top-right-chips">
           <div class="chip" id="hud-fps">60 FPS</div>
           <div class="chip" id="hud-pour">25 mL</div>
+          <button id="btn-pour-minus" class="chip-btn" title="Decrease pour volume (Trackpad)">−</button>
+          <button id="btn-pour-plus" class="chip-btn" title="Increase pour volume (Trackpad)">+</button>
           <div class="chip" id="hud-hood-status">HOOD: OFF</div>
           <div class="chip" id="hud-safety">SAFE: 100%</div>
-          <button id="btn-cinema-hud" class="chip-btn active" title="Toggle close-up reaction cutscenes">CINEMA: ON</button>
-          <button id="btn-audio-hud" class="chip-btn" title="Press K to Mute/Unmute">SOUND: ON [K]</button>
-          <button id="btn-visor-hud" class="chip-btn" title="Press V">AI GLASSES [V]</button>
-          <button id="btn-map-hud" class="chip-btn" title="Press M">GPS &amp; MAP [M]</button>
-          <button id="btn-notebook-hud" class="chip-btn" title="Press L">LAB BOOK [L]</button>
+          <button id="btn-mode-hud" class="chip-btn active" title="Toggle Sandbox vs Real Hazard (overpressure glass shatter)">SANDBOX</button>
+          <button id="btn-slowmo-hud" class="chip-btn" title="Press O for 0.25x Slow-Mo Reaction Replay">1×</button>
+          <button id="btn-photo-hud" class="chip-btn" title="Press P for Clean Photo Mode Screenshot">PHOTO</button>
+          <button id="btn-find-hud" class="chip-btn" title="Press Ctrl+K to search any reagent or equipment">FIND</button>
+          <button id="btn-cinema-hud" class="chip-btn active" title="Toggle close-up reaction cutscenes">CINEMA</button>
+          <button id="btn-audio-hud" class="chip-btn" title="Press K to Mute/Unmute">SFX [K]</button>
+          <button id="btn-visor-hud" class="chip-btn" title="Press V for AI Smart Glasses">VISOR [V]</button>
+          <button id="btn-map-hud" class="chip-btn" title="Press M for GPS &amp; Map">MAP [M]</button>
+          <button id="btn-notebook-hud" class="chip-btn" title="Press L for Lab Book">BOOK [L]</button>
         </div>
       </div>
 

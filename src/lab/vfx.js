@@ -74,12 +74,12 @@ export class LabVfxSystem {
         sparkAccum: 0
       });
       if (kind === 'thermite' || kind === 'explosion') {
-        this._activateLight(worldPos, colorHex, kind === 'thermite' ? 4.2 : 3.8, 2.4);
+        this._activateLight(worldPos, colorHex, kind === 'thermite' ? 2.8 : 2.4, 2.4);
         this.trigger('shockwave', worldPos, colorHex, 1);
       } else if (kind === 'luminol' || kind === 'coloredFire') {
-        this._activateLight(worldPos, colorHex, 2.8, 4.5);
+        this._activateLight(worldPos, colorHex, 1.8, 4.5);
       } else if (kind === 'volcano') {
-        this._activateLight(worldPos, colorHex, 3.2, 3.6);
+        this._activateLight(worldPos, colorHex, 2.2, 3.6);
       }
       return;
     }

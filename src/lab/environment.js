@@ -143,14 +143,14 @@ export function buildLabEnvironment(scene, renderer) {
   const darkMetalMat = new THREE.MeshStandardMaterial({ color: 0x141922, roughness: 0.48, metalness: 0.68 });
 
   const glassWindowMat = new THREE.MeshPhysicalMaterial({
-    color: 0x8dbfe8,
+    color: 0x7eaac8,
     transparent: true,
-    opacity: 0.18,
-    roughness: 0.06,
-    metalness: 0.05,
-    clearcoat: 0.9,
-    reflectivity: 0.9,
-    envMapIntensity: 1.0,
+    opacity: 0.16,
+    roughness: 0.28,
+    metalness: 0.04,
+    clearcoat: 0.12,
+    reflectivity: 0.22,
+    envMapIntensity: 0.48,
     side: THREE.DoubleSide,
     depthWrite: false
   });
@@ -1042,6 +1042,123 @@ export function buildLabEnvironment(scene, renderer) {
   plasmaOrb.mesh.position.set(-0.45, 1.078, -9.2);
   scene.add(plasmaOrb.mesh);
 
+  // 17. Baked Architectural Corner & Floor Ambient Occlusion Gradient Strips (zero full-screen SSAO lag!)
+  const aoCanvas = document.createElement('canvas');
+  aoCanvas.width = 16; aoCanvas.height = 64;
+  const aoCtx = aoCanvas.getContext('2d');
+  const aoGrad = aoCtx.createLinearGradient(0, 0, 0, 64);
+  aoGrad.addColorStop(0, 'rgba(0,0,0,0)');
+  aoGrad.addColorStop(1, 'rgba(0,0,0,0.44)');
+  aoCtx.fillStyle = aoGrad;
+  aoCtx.fillRect(0, 0, 16, 64);
+  const aoTex = new THREE.CanvasTexture(aoCanvas);
+  const aoMat = new THREE.MeshBasicMaterial({ map: aoTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
+  const addAoStrip = (w, h, x, y, z, rx = 0, ry = 0) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), aoMat);
+    m.position.set(x, y, z);
+    m.rotation.set(rx, ry, 0);
+    scene.add(m);
+  };
+  addAoStrip(26.0, 0.52, 0, 0.003, -9.7, -Math.PI / 2, 0);
+  addAoStrip(26.0, 0.52, 0, 0.003, 9.7, -Math.PI / 2, Math.PI);
+  addAoStrip(20.0, 0.52, -12.7, 0.003, 0, -Math.PI / 2, Math.PI / 2);
+  addAoStrip(20.0, 0.52, 12.7, 0.003, 0, -Math.PI / 2, -Math.PI / 2);
+  for (const br of benchRects) {
+    addAoStrip(br.w + 0.35, br.d + 0.35, br.x, 0.002, br.z, -Math.PI / 2, 0);
+  }
+
+  // 18. Realistic Laboratory Storytelling Clutter (Clock, Waste Bins, Spill Kit, Outlets, Power Strips, Signage, Lab Coats, Towels, Clipboard)
+  const clkGrp = new THREE.Group();
+  clkGrp.position.set(3.2, 3.35, -9.93);
+  const clkRim = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.022, 10, 28), darkMetalMat);
+  clkGrp.add(clkRim);
+  const clkFace = new THREE.Mesh(new THREE.CircleGeometry(0.23, 28), new THREE.MeshStandardMaterial({ color: 0xc5ced7, roughness: 0.8 }));
+  clkFace.position.z = -0.005;
+  clkGrp.add(clkFace);
+  const hourHand = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.12, 0.01), darkMetalMat);
+  hourHand.geometry.translate(0, 0.045, 0);
+  hourHand.position.z = 0.006;
+  clkGrp.add(hourHand);
+  const minHand = new THREE.Mesh(new THREE.BoxGeometry(0.01, 0.17, 0.01), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+  minHand.geometry.translate(0, 0.065, 0);
+  minHand.position.z = 0.012;
+  clkGrp.add(minHand);
+  scene.add(clkGrp);
+
+  const addBin = (x, z, colorHex, h = 0.56) => {
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.145, h, 14), new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.65 }));
+    b.position.set(x, h / 2, z);
+    b.castShadow = true;
+    scene.add(b);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.015, 6, 14), darkMetalMat);
+    rim.rotation.x = Math.PI / 2;
+    rim.position.set(x, h, z);
+    scene.add(rim);
+  };
+  addBin(11.35, -3.7, 0x334155, 0.56);
+  addBin(11.35, -4.25, 0x991b1b, 0.52);
+  addBin(11.35, 4.75, 0xca8a04, 0.44);
+
+  const towelDisp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.28), new THREE.MeshStandardMaterial({ color: 0xc2cbd4, roughness: 0.62 }));
+  towelDisp.position.set(12.88, 1.68, -1.65);
+  scene.add(towelDisp);
+  const towelLip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.07, 0.2), new THREE.MeshStandardMaterial({ color: 0xd0d7de, roughness: 0.9 }));
+  towelLip.position.set(12.86, 1.48, -1.65);
+  scene.add(towelLip);
+
+  const rackBar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.08, 1.5), steelMat);
+  rackBar.position.set(12.94, 1.82, 7.6);
+  scene.add(rackBar);
+  for (const cz of [7.15, 7.6, 8.05]) {
+    const coat = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.1, 0.16, 0.95, 10),
+      new THREE.MeshStandardMaterial({ color: 0xbcc5cf, roughness: 0.92 })
+    );
+    coat.scale.set(0.45, 1, 1);
+    coat.position.set(12.84, 1.32, cz);
+    scene.add(coat);
+  }
+
+  const pwrStripBatch = new InstancedBatch(new THREE.BoxGeometry(0.28, 0.032, 0.062), darkMetalMat);
+  pwrStripBatch.add([-2.9, 0.949, -0.58]);
+  pwrStripBatch.add([2.8, 0.949, -0.58]);
+  pwrStripBatch.add([-2.9, 0.949, 3.72]);
+  pwrStripBatch.add([-6.2, 0.949, -9.62]);
+  pwrStripBatch.build(scene);
+
+  const outletBatch = new InstancedBatch(new THREE.BoxGeometry(0.08, 0.11, 0.02), new THREE.MeshStandardMaterial({ color: 0x9aa6b2, roughness: 0.6 }));
+  for (const ox of [-7.2, -4.6, -1.2, 1.6]) outletBatch.add([ox, 1.18, -9.94]);
+  outletBatch.build(scene);
+
+  const makeSign = (txt, sub, bg, fg, x, y, z, ry = 0) => {
+    const sc = document.createElement('canvas');
+    sc.width = 256; sc.height = 128;
+    const sctx = sc.getContext('2d');
+    sctx.fillStyle = bg; sctx.fillRect(0, 0, 256, 128);
+    sctx.strokeStyle = fg; sctx.lineWidth = 6; sctx.strokeRect(6, 6, 244, 116);
+    sctx.fillStyle = fg; sctx.font = 'bold 28px Segoe UI, sans-serif'; sctx.textAlign = 'center';
+    sctx.fillText(txt, 128, 58);
+    sctx.fillStyle = '#cbd5e1'; sctx.font = 'bold 16px Consolas, monospace';
+    sctx.fillText(sub, 128, 94);
+    const tex = new THREE.CanvasTexture(sc);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.28), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.65 }));
+    m.position.set(x, y, z); m.rotation.y = ry;
+    scene.add(m);
+  };
+  makeSign('CAUTION', 'WEAR GOGGLES & GLOVES', '#1e293b', '#eab308', 2.9, 1.85, 9.93, Math.PI);
+  makeSign('FLAMMABLE', 'HOOD REQUIRED FOR ALKALI', '#450a0a', '#f87171', 6.9, 3.68, -9.93, 0);
+  makeSign('EYE WASH', 'EMERGENCY DELUGE ZONE', '#064e3b', '#34d399', 12.93, 2.25, 6.8, -Math.PI / 2);
+
+  const clip = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.008, 0.3), new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.85 }));
+  clip.position.set(2.9, 0.937, 0.45);
+  clip.rotation.y = -0.25;
+  scene.add(clip);
+  const paper = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.004, 0.25), new THREE.MeshStandardMaterial({ color: 0xc8d1da, roughness: 0.92 }));
+  paper.position.set(2.9, 0.943, 0.45);
+  paper.rotation.y = -0.25;
+  scene.add(paper);
+
   return {
     colliders,
     placeSurfaces,
@@ -1051,12 +1168,19 @@ export function buildLabEnvironment(scene, renderer) {
     fumeHoodState,
     hoodStates,
     isAnyHoodActive: () => hoodStates.some((h) => h.fanOn),
+    isPointInActiveHood: (worldPos) =>
+      hoodStates.some(
+        (h) => h.fanOn && Math.abs(worldPos.x - (h.mesh?.parent?.position?.x ?? 0)) < 1.85 && Math.abs(worldPos.z - (h.mesh?.parent?.position?.z ?? -9.35)) < 2.1
+      ),
     faucetState,
     updateWallBoard,
     setVolumetricVisible: (v) => volShafts.setVisible(v),
     update: (_dt, time) => {
       volShafts.update(time);
       plasmaOrb.update(time);
+      const d = new Date();
+      minHand.rotation.z = -((d.getMinutes() + d.getSeconds() / 60) / 60) * Math.PI * 2;
+      hourHand.rotation.z = -(((d.getHours() % 12) + d.getMinutes() / 60) / 12) * Math.PI * 2;
     }
   };
 }

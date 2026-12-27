@@ -119,7 +119,12 @@ function createWindow() {
           v.updateVisuals();
           const wp = v.mesh.position.clone();
           window.__alchemia.vfxSystem.trigger('thermite', wp, 0xfef08a, 1);
-          window.__alchemia.destruction.shatterVessel(window.__alchemia.vessels[2], 0.9, 0x38bdf8, window.__alchemia.vfxSystem);
+          // Test intact Alkali reaction (Na + H2O) stays visible & reacting in Sandbox Mode!
+          const testBeaker = window.__alchemia.vessels[2];
+          testBeaker.mixture.addReagent('H2O', 40);
+          testBeaker.mixture.addReagent('NaMetal', 2, 22, (m, t, a, e) => console.log('RXN_OK:', m));
+          testBeaker.updateVisuals();
+          console.log('INTACT_CHECK:', JSON.stringify({ visible: testBeaker.mesh.visible, shattered: !!testBeaker._shattered, temp: testBeaker.mixture.temperature, pendingVfx: testBeaker.mixture.pendingVfx.length }));
         })()`);
         await wait(900);
         await snap('06_smart_glasses_vfx');

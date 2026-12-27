@@ -50,6 +50,8 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.04;
 
@@ -72,72 +74,97 @@ scene.add(rack2);
 
 const envData = buildLabEnvironment(scene, renderer);
 const vfxSystem = new LabVfxSystem(scene);
-const destruction = new ProceduralDestructionSystem(scene, envData.placeSurfaces);
 const entities = [...envData.interactables, rack1.userData.rackEntity, rack2.userData.rackEntity];
+const destruction = new ProceduralDestructionSystem(scene, envData.placeSurfaces, entities);
 const updatables = [...envData.interactables];
 const vessels = [];
 
 const sessionRxnLog = [];
+const pendingShatterTimers = new Set();
 let labSafetyScore = 100;
+let realHazardMode = false; // Default Sandbox Mode so hobbyists & students enjoy every reaction without losing glassware
+let slowMoFactor = 1.0;
 let player = null;
 const onReaction = (msg, type = 'rxn', achTag = null, eq = '') => {
   envData.updateWallBoard(eq || msg, msg);
   sessionRxnLog.unshift({ time: new Date().toLocaleTimeString(), text: eq || msg });
-  if (sessionRxnLog.length > 20) sessionRxnLog.pop();
+  if (sessionRxnLog.length > 30) sessionRxnLog.pop();
+  renderer.shadowMap.needsUpdate = true;
 
-  // Lab Fume Hood Containment & Hazardous Gas Consequence Check
-  const isFumeHazard = type === 'warn' || msg.includes('NO₂') || msg.includes('H₂S') || msg.includes('THERMITE') || msg.includes('BLACK POWDER');
+  // Locate the reacting vessel so detonation flag & specific hood proximity are checked accurately
+  const spFocus =
+    player?.aimedEntity?.type === 'vessel'
+      ? player.aimedEntity
+      : player?.aimedEntity?.slot?.occupant
+      ? player.aimedEntity.slot.occupant
+      : vessels.find((v) => v.mixture.isDetonation || v.mixture.flashTimer > 0.1);
+  const isTrueDetonation = Boolean(spFocus?.mixture?.isDetonation);
+
+  // Split audio severity: bomb boom ONLY for true detonations or Thermite; demo reactions play realistic fizz/whoosh
+  if (isTrueDetonation || achTag === 'thermite_forge') {
+    labAudio.playExplosion(1.0);
+  } else if (type === 'warn' || achTag === 'energetic_blast') {
+    labAudio.playFizz();
+  }
+
+  // Always show the actual chemical reaction notification first so users immediately see what occurred
+  if (player) {
+    player.notify(msg, type);
+    if (achTag) player.unlockAchievement(achTag);
+  }
+
+  // Specific active hood proximity containment check (not global isAnyHoodActive!)
+  const rxnPos = spFocus?.mesh ? spFocus.mesh.getWorldPosition(new THREE.Vector3()) : player?.camera.position;
+  const containedInHood = rxnPos ? envData.isPointInActiveHood(rxnPos) : false;
+  const isFumeHazard = type === 'warn' || msg.includes('NO₂') || msg.includes('H₂S') || msg.includes('THERMITE') || isTrueDetonation;
   if (isFumeHazard && player) {
-    const hoodActive = envData.isAnyHoodActive();
-    const nearHood = player.camera.position.z < -6.2;
     const safetyChip = document.getElementById('hud-safety');
     const vig = document.getElementById('hazard-vignette');
-    if (hoodActive && nearHood) {
+    if (containedInHood) {
       labSafetyScore = Math.min(100, labSafetyScore + 5);
       if (safetyChip) { safetyChip.textContent = `SAFE: ${labSafetyScore}%`; safetyChip.style.color = '#34d399'; }
-    } else if (!hoodActive) {
+    } else if (realHazardMode) {
       labSafetyScore = Math.max(20, labSafetyScore - 10);
       if (safetyChip) { safetyChip.textContent = `SAFE: ${labSafetyScore}%`; safetyChip.style.color = '#f87171'; }
       if (vig) {
         vig.classList.remove('hidden');
-        setTimeout(() => vig.classList.add('hidden'), 1800);
+        setTimeout(() => vig.classList.add('hidden'), 1400);
       }
-      player.notify('SAFETY ALERT: Hazardous fumes detected! Switch ON Fume Hood Exhaust Fan [E]!', 'warn');
+      setTimeout(() => {
+        player?.notify('Safety alert: Perform hazardous reactions inside an active Fume Hood [E].', 'warn');
+      }, 950);
     }
   }
 
-  if (achTag === 'energetic_blast' || achTag === 'thermite_forge') {
-    labAudio.playExplosion(1.0);
-  } else if (type === 'warn') {
-    labAudio.playFizz();
-  }
-  if (type === 'warn' || achTag === 'energetic_blast') {
-    const spFocus = player?.aimedEntity?.type === 'vessel' ? player.aimedEntity : vessels.find((v) => v.mixture.flashTimer > 0.1);
-    if (spFocus?.mesh) {
-      const sp = spFocus.mesh.position.clone();
-      vfxSystem.trigger('spill', sp, spFocus.mixture.flashColor || 0x38bdf8, 1);
-      // Procedural Borosilicate Fracture on energetic detonation outside active Fume Hood!
-      if (achTag === 'energetic_blast' && !envData.isAnyHoodActive() && player?.heldItem !== spFocus) {
-        destruction.shatterVessel(spFocus, 1.0, spFocus.mixture.flashColor || 0xcbe9fa, vfxSystem);
-        player?.notify('Vessel shattered from blast shockwave! Press Reset Lab or wait for replacement.', 'warn');
+  // Overpressure fracture ONLY in Real Hazard mode, ONLY for true isDetonation outside active hood,
+  // and delayed ~0.75s so the user watches the ignition/flash/smoke FIRST before glass fractures!
+  if (realHazardMode && isTrueDetonation && spFocus?.mesh && !containedInHood && spFocus.kind !== 'crucible' && !spFocus._shattered) {
+    const targetVessel = spFocus;
+    const delayMs = Math.max(450, Math.round((targetVessel.mixture.detonationDelay || 0.75) * 1000));
+    const tint = targetVessel.mixture.flashColor || 0xfbbf24;
+    const reason = targetVessel.mixture.detonationReason || 'Overpressure fracture';
+    targetVessel.mixture.isDetonation = false;
+    const timerId = setTimeout(() => {
+      pendingShatterTimers.delete(timerId);
+      if (!targetVessel._shattered && targetVessel.mesh?.visible && realHazardMode) {
+        const sp = targetVessel.mesh.getWorldPosition(new THREE.Vector3());
+        vfxSystem.trigger('spill', sp, tint, 1);
+        destruction.shatterVessel(targetVessel, 0.9, tint, vfxSystem);
+        player?.notify(`${reason} Press [E] on the glass spot to sweep & replace.`, 'warn');
       }
-    }
+    }, delayMs);
+    pendingShatterTimers.add(timerId);
+  } else if (spFocus?.mixture) {
+    spFocus.mixture.isDetonation = false;
   }
+
   if (player) {
-    player.notify(msg, type);
-    if (achTag) player.unlockAchievement(achTag);
-    // Trigger cinematic reaction close-up on major reactions / bursts
     if (achTag || type === 'warn') {
       const targetPos = new THREE.Vector3();
-      const focusEnt =
-        player.aimedEntity?.type === 'vessel'
-          ? player.aimedEntity
-          : player.aimedEntity?.slot?.occupant
-          ? player.aimedEntity.slot.occupant
-          : vessels.find((v) => v.mixture.flashTimer > 0.2) || player.heldItem;
+      const focusEnt = spFocus || player.heldItem;
       if (focusEnt?.mesh) {
         focusEnt.mesh.getWorldPosition(targetPos);
-        const dur = achTag === 'thermite_forge' || achTag === 'energetic_blast' ? 2.85 : 2.1;
+        const dur = achTag === 'thermite_forge' || isTrueDetonation ? 2.85 : 2.1;
         player.triggerCutscene(targetPos, eq || msg, dur, 38);
       }
     }
@@ -565,13 +592,75 @@ function renderBook() {
     rightEl.innerHTML = `
       <div class="proto-title">Record Lab Observation</div>
       <textarea id="journal-input" class="journal-area" placeholder="Record molarities, observed colors, precipitates, temperature changes, or JEE test confirmations..."></textarea>
-      <div class="journal-btns">
-        <button id="btn-insert-rxn" class="j-btn">Insert Last Reaction</button>
+      <div class="journal-btns" style="flex-wrap:wrap;gap:6px;">
+        <button id="btn-insert-rxn" class="j-btn">Insert Last Rxn</button>
         <button id="btn-save-journal" class="j-btn primary">Save Entry (+XP)</button>
-        <button id="btn-export-report" class="j-btn">Export Report (.md)</button>
+        <button id="btn-export-report" class="j-btn">Export .md</button>
+        <button id="btn-export-record" class="j-btn">Practical Sheet (.html)</button>
+        <button id="btn-export-csv" class="j-btn">Sensor CSV (.csv)</button>
+        <button id="btn-save-ws" class="j-btn">Save Workspace</button>
+        <button id="btn-load-ws" class="j-btn">Load Workspace</button>
       </div>
       ${sessionRxnLog.length ? `<div class="calc-card" style="margin-top:12px;"><div class="calc-title">Auto-Captured Session Reactions (Click Save to record)</div><div style="font-family:var(--mono);font-size:11px;color:#3f3f46;line-height:1.5;">${sessionRxnLog.slice(0, 6).map((x) => `• [${x.time}] ${x.text.replace(/</g, '&lt;')}`).join('<br/>')}</div></div>` : ''}
     `;
+    document.getElementById('btn-export-record')?.addEventListener('click', () => {
+      const rows = sessionRxnLog.length
+        ? sessionRxnLog.map((r, i) => `<tr><td>${i + 1}</td><td>${r.time}</td><td>${r.text.replace(/</g, '&lt;')}</td></tr>`).join('')
+        : '<tr><td colspan="3">Perform experiments to populate observations.</td></tr>';
+      const html = `<!doctype html><html><head><meta charset="utf-8"><title>Alchemia Practical Record</title><style>body{font-family:Segoe UI,Arial,sans-serif;max-width:860px;margin:28px auto;color:#111}h1{border-bottom:2px solid #0f172a;padding-bottom:6px}table{width:100%;border-collapse:collapse;margin:14px 0}th,td{border:1px solid #cbd5e1;padding:8px;text-align:left;font-size:13px}th{background:#f1f5f9}.note{background:#f8fafc;border-left:4px solid #0284c7;padding:10px 14px;margin:12px 0}@media print{button{display:none}}</style></head><body><button onclick="window.print()">Print / Save as PDF</button><h1>Alchemia Practical Record Sheet</h1><p><b>Rank:</b> ${document.getElementById('hud-rank')?.textContent || 'Chem'} | <b>XP:</b> ${player.xp} | <b>Safety Score:</b> ${labSafetyScore}% | <b>Date:</b> ${new Date().toLocaleDateString()}</p><div class="note"><b>Aim:</b> Perform qualitative, volumetric, and thermochemical experiments with observation &amp; inference logging.</div><h3>Observation &amp; Reaction Table</h3><table><thead><tr><th>#</th><th>Time</th><th>Balanced Equation / Observation</th></tr></thead><tbody>${rows}</tbody></table><h3>Student Journal Notes</h3><p>${journalEntries.map((j) => `<b>${j.date}:</b> ${j.text.replace(/</g, '&lt;')}`).join('<br/><br/>') || 'None recorded.'}</p><h3>Safety Precautions</h3><ul><li>Perform alkali metal, concentrated acid, and gas-evolution reactions inside an active Fume Hood.</li><li>Wear safety goggles &amp; nitrile gloves; rinse glassware with deionized water between tests.</li></ul></body></html>`;
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Alchemia_Practical_Record_${new Date().toISOString().slice(0, 10)}.html`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      player.notify('Exported Printable Practical Record Sheet (.html)!', 'ach');
+    });
+    document.getElementById('btn-export-csv')?.addEventListener('click', () => {
+      const header = 'Vessel,Volume_mL,pH,Temp_C,Precipitates,Stoichiometry';
+      const lines = vessels.map((v) => {
+        const m = v.mixture;
+        const ppts = m.precipitates.map((p) => p.formula).join('|') || 'None';
+        const sto = (m.getStoichiometrySummary?.() || '').replace(/,/g, ';');
+        return `"${v.name}",${m.totalVolumeMl.toFixed(1)},${m.pH.toFixed(2)},${m.temperature.toFixed(1)},"${ppts}","${sto}"`;
+      });
+      const blob = new Blob([[header, ...lines].join('\n')], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `Alchemia_Sensor_Log_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+      player.notify('Exported CSV Sensor Data Log (.csv)!', 'ach');
+    });
+    document.getElementById('btn-save-ws')?.addEventListener('click', () => {
+      const data = vessels.map((v) => ({
+        name: v.name,
+        components: { ...v.mixture.components },
+        solidGrams: { ...v.mixture.solidGrams },
+        temp: v.mixture.temperature
+      }));
+      localStorage.setItem('alchemia_workspace_v1', JSON.stringify(data));
+      player.notify(`Saved lab workspace (${data.length} vessels) to local storage.`, 'ach');
+    });
+    document.getElementById('btn-load-ws')?.addEventListener('click', () => {
+      try {
+        const raw = localStorage.getItem('alchemia_workspace_v1');
+        if (!raw) { player.notify('No saved workspace found yet.', 'warn'); return; }
+        const data = JSON.parse(raw);
+        vessels.forEach((v, i) => {
+          if (!data[i]) return;
+          v.mixture.clear();
+          v.mixture.components = { ...(data[i].components || {}) };
+          v.mixture.solidGrams = { ...(data[i].solidGrams || {}) };
+          v.mixture.temperature = data[i].temp || 22.0;
+          v.mixture.recomputeVisuals();
+          v.updateVisuals();
+        });
+        player.notify('Loaded saved lab workspace!', 'ach');
+      } catch {
+        player.notify('Failed to load workspace data.', 'warn');
+      }
+    });
     document.getElementById('btn-export-report')?.addEventListener('click', () => {
       const md = [
         `# Alchemia Laboratory Report`,
@@ -913,6 +1002,8 @@ document.getElementById('btn-enter-lab').addEventListener('click', () => {
 });
 document.getElementById('btn-resume-lab').addEventListener('click', () => player.lock());
 document.getElementById('btn-reset-lab').addEventListener('click', () => {
+  for (const tid of pendingShatterTimers) clearTimeout(tid);
+  pendingShatterTimers.clear();
   destruction.restoreAll();
   for (const v of vessels) {
     v.mixture.clear();
@@ -933,13 +1024,121 @@ document.getElementById('btn-visor-hud').addEventListener('click', () => player.
 document.getElementById('btn-cinema-hud')?.addEventListener('click', () => {
   player.cutscenesEnabled = !player.cutscenesEnabled;
   const b = document.getElementById('btn-cinema-hud');
-  b.textContent = player.cutscenesEnabled ? 'CINEMA: ON' : 'CINEMA: OFF';
+  b.textContent = player.cutscenesEnabled ? 'CINEMA' : 'NO-CAM';
   b.classList.toggle('active', player.cutscenesEnabled);
   player.notify(player.cutscenesEnabled ? 'Reaction Close-Up Cutscenes: ON' : 'Reaction Close-Up Cutscenes: OFF (Fast Lab Mode)');
 });
 document.getElementById('btn-audio-hud')?.addEventListener('click', () => {
   const muted = labAudio.toggleMute();
-  document.getElementById('btn-audio-hud').textContent = muted ? 'SOUND: OFF [K]' : 'SOUND: ON [K]';
+  document.getElementById('btn-audio-hud').textContent = muted ? 'MUTE [K]' : 'SFX [K]';
+});
+document.getElementById('btn-pour-minus')?.addEventListener('click', () => {
+  player.pourStepIdx = Math.max(0, player.pourStepIdx - 1);
+  player._updatePourHud();
+});
+document.getElementById('btn-pour-plus')?.addEventListener('click', () => {
+  player.pourStepIdx = Math.min(5, player.pourStepIdx + 1);
+  player._updatePourHud();
+});
+const modeBtn = document.getElementById('btn-mode-hud');
+const toggleHazardMode = () => {
+  realHazardMode = !realHazardMode;
+  if (modeBtn) {
+    modeBtn.textContent = realHazardMode ? 'HAZARD' : 'SANDBOX';
+    modeBtn.classList.toggle('active', !realHazardMode);
+  }
+  player.notify(
+    realHazardMode
+      ? 'Real Hazard Mode ON: Uncontained overpressure detonations can fracture glassware!'
+      : 'Sandbox Mode ON: Run every reaction freely without glass shattering.'
+  );
+};
+modeBtn?.addEventListener('click', toggleHazardMode);
+
+const slowBtn = document.getElementById('btn-slowmo-hud');
+const toggleSlowMo = () => {
+  slowMoFactor = slowMoFactor === 1.0 ? 0.25 : 1.0;
+  if (slowBtn) {
+    slowBtn.textContent = slowMoFactor < 1 ? '0.25×' : '1×';
+    slowBtn.classList.toggle('active', slowMoFactor < 1);
+  }
+  player.notify(slowMoFactor < 1 ? 'Slow-Mo Replay: 0.25× speed active!' : 'Normal simulation speed (1×).');
+};
+slowBtn?.addEventListener('click', toggleSlowMo);
+
+const takePhotoMode = () => {
+  const hud = document.getElementById('hud');
+  hud?.classList.add('hidden');
+  renderer.shadowMap.needsUpdate = true;
+  if (bloomEnabled) composer.render();
+  else renderer.render(scene, camera);
+  const url = renderer.domElement.toDataURL('image/png');
+  hud?.classList.remove('hidden');
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Alchemia_Photo_${Date.now()}.png`;
+  a.click();
+  player.notify('Saved clean Photo Mode screenshot!', 'ach');
+};
+document.getElementById('btn-photo-hud')?.addEventListener('click', takePhotoMode);
+
+// Searchable Quick Inventory Dock (Ctrl+K)
+const dockEl = document.getElementById('inventory-dock');
+const dockSearch = document.getElementById('dock-search');
+const dockResults = document.getElementById('dock-results');
+const renderDock = (q = '') => {
+  if (!dockResults) return;
+  const term = q.trim().toLowerCase();
+  const list = gpsTargets
+    .filter((e) => !term || `${e.name} ${e.badge || ''} ${e.reagent?.formula || ''}`.toLowerCase().includes(term))
+    .slice(0, 20);
+  dockResults.innerHTML = '';
+  for (const ent of list) {
+    const b = document.createElement('button');
+    b.className = 'gps-item';
+    b.style.textAlign = 'left';
+    b.innerHTML = `<div class="gps-item-name">${ent.name}</div><div class="gps-item-sub">${ent.badge || ent.type.toUpperCase()} — Click to teleport &amp; highlight</div>`;
+    b.addEventListener('click', () => {
+      dockEl?.classList.add('hidden');
+      player.setGpsWaypoint(ent);
+      player.teleportNearTarget(ent);
+      player.lock();
+    });
+    dockResults.appendChild(b);
+  }
+};
+const toggleDock = (open) => {
+  if (!dockEl) return;
+  const show = open ?? dockEl.classList.contains('hidden');
+  dockEl.classList.toggle('hidden', !show);
+  if (show) {
+    document.exitPointerLock?.();
+    renderDock(dockSearch?.value || '');
+    setTimeout(() => dockSearch?.focus(), 40);
+  }
+};
+document.getElementById('btn-find-hud')?.addEventListener('click', () => toggleDock(true));
+document.getElementById('btn-close-dock')?.addEventListener('click', () => toggleDock(false));
+dockSearch?.addEventListener('input', (e) => renderDock(e.target.value));
+
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.code === 'KeyK') {
+    e.preventDefault();
+    toggleDock();
+    return;
+  }
+  if (e.code === 'Escape' && dockEl && !dockEl.classList.contains('hidden')) {
+    toggleDock(false);
+    return;
+  }
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.code === 'KeyO') toggleSlowMo();
+  else if (e.code === 'KeyP') takePhotoMode();
+  else if (e.shiftKey && e.code === 'KeyQ' && player?.aimedEntity?.type === 'vessel') {
+    player.aimedEntity.mixture.clear();
+    player.aimedEntity.updateVisuals();
+    player.notify(`Reset ${player.aimedEntity.name}.`);
+  }
 });
 document.getElementById('btn-map-hud').addEventListener('click', () => player.toggleMap(true));
 document.getElementById('btn-close-map').addEventListener('click', () => player.toggleMap(false));
@@ -1080,21 +1279,29 @@ updateBtnEl?.addEventListener('click', () => {
 const clock = new THREE.Clock();
 let elapsed = 0;
 let boilCheckAccum = 0;
+let shadowRefreshAccum = 0;
 
 function animate() {
   requestAnimationFrame(animate);
-  const dt = Math.min(0.05, clock.getDelta());
-  elapsed += dt;
+  const rawDt = Math.min(0.05, clock.getDelta());
+  const simDt = rawDt * slowMoFactor;
+  elapsed += simDt;
 
-  player.update(dt, elapsed);
-  envData.update(dt, elapsed);
-  vfxSystem.update(dt, camera);
-  destruction.update(dt);
+  player.update(rawDt, elapsed);
+  envData.update(simDt, elapsed);
+  vfxSystem.update(simDt, camera);
+  destruction.update(simDt);
   for (const item of updatables) {
-    if (item.update) item.update(dt, elapsed, onReaction, vfxSystem);
+    if (item.update) item.update(simDt, elapsed, onReaction, vfxSystem);
   }
 
-  boilCheckAccum += dt;
+  shadowRefreshAccum += rawDt;
+  if (shadowRefreshAccum >= 1.5 && renderer.shadowMap.enabled) {
+    shadowRefreshAccum = 0;
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  boilCheckAccum += rawDt;
   if (boilCheckAccum >= 0.4) {
     boilCheckAccum = 0;
     const anyBoiling = vessels.some((v) => v.mixture.totalVolumeMl > 2 && v.mixture.temperature >= 92);
@@ -1114,7 +1321,8 @@ window.__alchemia = {
   entities,
   vfxSystem,
   destruction,
-  envData
+  envData,
+  setRealHazardMode: (v) => { realHazardMode = Boolean(v); }
 };
 
 animate();

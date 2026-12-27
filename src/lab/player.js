@@ -717,6 +717,7 @@ export class LabPlayer {
       this._playVisorBoot();
       this.unlockAchievement('ar_visor');
       this._resolveArTarget();
+      this._drawRadar();
     }
     labAudio.playBeep(this.visorOn ? 1480 : 740);
   }
@@ -1196,8 +1197,8 @@ export class LabPlayer {
   updateZoneLabel() {
     const p = this.camera.position;
     let zone = 'SYNTHESIS ISLAND';
-    if (p.z < -5.0 && p.x > 2.0) zone = 'WALK-IN FUME HOODS';
-    else if (p.z < -5.0) zone = 'ANALYTICAL SUITE';
+    if (p.z < -4.2 && p.x > 2.0) zone = 'WALK-IN FUME HOODS';
+    else if (p.z < -4.2) zone = 'ANALYTICAL SUITE';
     else if (p.z > 2.4) zone = 'ORGANIC & SALT ISLAND';
     else if (p.x > 7.5) zone = 'WET SINK STATION';
     else if (p.x < -7.5) zone = 'GLASSWARE VAULT';
@@ -1614,6 +1615,7 @@ export class LabPlayer {
     this._hudTimer += dt;
     if (this._hudTimer >= 0.1) {
       this._hudTimer = 0;
+      this.updateZoneLabel();
 
       // Smart Glasses Live Reaction Predictor!
       if (this.visorOn && this.heldItem?.type === 'bottle' && this.aimedEntity?.type === 'vessel') {
@@ -1626,6 +1628,16 @@ export class LabPlayer {
         }
       } else {
         this.arPredictEl?.classList.add('hidden');
+      }
+
+      // Guided Step-by-Step Practical Auto-Check (validates actual vessel contents for active step!)
+      if (this.activeExperiment?.arSteps && this.arStepIdx < this.activeExperiment.arSteps.length) {
+        const st = this.activeExperiment.arSteps[this.arStepIdx];
+        if (st?.targetReagent && this.aimedEntity?.type === 'vessel' && this.aimedEntity.mixture.has(st.targetReagent, 1)) {
+          this.arStepIdx++;
+          this._resolveArTarget();
+          this.notify(`Step ${this.arStepIdx} verified: ${REAGENTS[st.targetReagent]?.formula || st.targetReagent} added!`, 'ach');
+        }
       }
 
       if (this.aimedEntity) {
