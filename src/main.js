@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { labAudio } from './lab/audio.js';
 
 import {
@@ -51,12 +55,21 @@ renderer.toneMappingExposure = 1.04;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.05, 65);
 
-scene.add(createTestTubeRack(new THREE.Vector3(1.38, 0.933, -0.35), 3));
-scene.add(createTestTubeRack(new THREE.Vector3(2.45, 0.933, 3.92), 2));
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.28, 0.35, 0.92);
+composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
+let bloomEnabled = true;
+
+const rack1 = createTestTubeRack(new THREE.Vector3(1.38, 0.933, -0.35), 3);
+const rack2 = createTestTubeRack(new THREE.Vector3(2.45, 0.933, 3.92), 2);
+scene.add(rack1);
+scene.add(rack2);
 
 const envData = buildLabEnvironment(scene, renderer);
 const vfxSystem = new LabVfxSystem(scene);
-const entities = [...envData.interactables];
+const entities = [...envData.interactables, rack1.userData.rackEntity, rack2.userData.rackEntity];
 const updatables = [...envData.interactables];
 const vessels = [];
 
@@ -93,6 +106,13 @@ const onReaction = (msg, type = 'rxn', achTag = null, eq = '') => {
     labAudio.playExplosion(1.0);
   } else if (type === 'warn') {
     labAudio.playFizz();
+  }
+  if (type === 'warn' || achTag === 'energetic_blast') {
+    const spFocus = player?.aimedEntity?.type === 'vessel' ? player.aimedEntity : vessels.find((v) => v.mixture.flashTimer > 0.1);
+    if (spFocus?.mesh) {
+      const sp = spFocus.mesh.position.clone();
+      vfxSystem.trigger('spill', sp, spFocus.mixture.flashColor || 0x38bdf8, 1);
+    }
   }
   if (player) {
     player.notify(msg, type);
@@ -222,6 +242,12 @@ for (const [kind, pos, label] of organicVessels) {
   entities.push(v);
   updatables.push(v);
   vessels.push(v);
+}
+for (const rEnt of [rack1.userData.rackEntity, rack2.userData.rackEntity]) {
+  for (const s of rEnt.slots) {
+    const tt = vessels.find((v) => v.kind === 'testtube' && v.mesh.position.distanceTo(s.worldPos) < 0.05);
+    if (tt) { s.occupant = tt; tt.placedSlot = s; }
+  }
 }
 
 // --- 3. Populate All 65+ Reagent Bottles Cleanly on Dual Risers & Hoods ---
@@ -821,14 +847,19 @@ document.querySelectorAll('.q-btn').forEach((btn) => {
     if (q === 'low') {
       renderer.shadowMap.enabled = false;
       renderer.setPixelRatio(1);
+      bloomEnabled = false;
     } else if (q === 'med') {
       renderer.shadowMap.enabled = true;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.15));
+      bloomEnabled = true;
     } else {
       renderer.shadowMap.enabled = true;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35));
+      bloomEnabled = true;
     }
     renderer.setSize(window.innerWidth, window.innerHeight);
+    composer.setSize(window.innerWidth, window.innerHeight);
+    bloomPass.setSize(window.innerWidth, window.innerHeight);
     player.notify(`Graphics preset: ${q.toUpperCase()}`);
   });
 });
@@ -898,6 +929,8 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  bloomPass.setSize(window.innerWidth, window.innerHeight);
 });
 
 // --- 8. Northwind Boot Loader ---
@@ -1025,6 +1058,7 @@ updateBtnEl?.addEventListener('click', () => {
 // --- 9. Main Render Loop ---
 const clock = new THREE.Clock();
 let elapsed = 0;
+let boilCheckAccum = 0;
 
 function animate() {
   requestAnimationFrame(animate);
@@ -1037,7 +1071,15 @@ function animate() {
     if (item.update) item.update(dt, elapsed, onReaction, vfxSystem);
   }
 
-  renderer.render(scene, camera);
+  boilCheckAccum += dt;
+  if (boilCheckAccum >= 0.4) {
+    boilCheckAccum = 0;
+    const anyBoiling = vessels.some((v) => v.mixture.totalVolumeMl > 2 && v.mixture.temperature >= 92);
+    labAudio.setHumLoop('boil', anyBoiling, 1850, 'bandpass', 0.022);
+  }
+
+  if (bloomEnabled) composer.render();
+  else renderer.render(scene, camera);
 }
 
 window.__alchemia = {

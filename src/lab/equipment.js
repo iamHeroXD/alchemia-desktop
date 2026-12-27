@@ -362,6 +362,23 @@ export function createVessel(kind, position, labelOverride = null) {
   liquidMesh.renderOrder = 2;
   root.add(liquidMesh);
 
+  // Immiscible upper organic phase layer (appears when organic solvents stratify above dense aqueous layer)
+  const upperPhaseMat = new THREE.MeshPhysicalMaterial({
+    color: 0xfef3c7,
+    transparent: true,
+    opacity: 0.44,
+    roughness: 0.04,
+    clearcoat: 1.0,
+    depthWrite: false
+  });
+  const upperPhaseMesh = new THREE.Mesh(
+    new THREE.CylinderGeometry(spec.rBottom * 0.9, spec.rBottom * 0.9, spec.h * 0.16, 20),
+    upperPhaseMat
+  );
+  upperPhaseMesh.visible = false;
+  upperPhaseMesh.renderOrder = 3;
+  root.add(upperPhaseMesh);
+
   // Inner reflective metallic Silver Mirror sleeve (Tollens' aldehyde test)
   const silverMat = new THREE.MeshStandardMaterial({
     color: 0xf1f5f9,
@@ -533,8 +550,18 @@ export function createVessel(kind, position, labelOverride = null) {
           meniscusRing.visible = true;
           meniscusRing.position.y = 0.005 + ratio * spec.h * 0.84;
         }
+        const orgVol = (mixture.components.BromineWater || 0) + (mixture.components.Glycerin || 0) + (mixture.components.Acetone || 0);
+        const aqVol = (mixture.components.H2O || 0) + (mixture.components.H2SO4 || 0) + (mixture.components.NaCl || 0);
+        if (orgVol >= 2 && aqVol >= 5 && ratio > 0.08 && !isPorcelain) {
+          upperPhaseMesh.visible = true;
+          upperPhaseMesh.position.y = Math.max(0.015, ratio * spec.h * 0.84 - spec.h * 0.075);
+          upperPhaseMat.color.setHex(mixture.components.BromineWater ? 0xc2410c : mixture.components.Glycerin ? 0xf8fafc : 0xdbeafe);
+        } else {
+          upperPhaseMesh.visible = false;
+        }
       } else {
         liquidMesh.visible = false;
+        upperPhaseMesh.visible = false;
         meniscusRing.visible = false;
       }
 
@@ -1031,8 +1058,12 @@ export function createBunsenStation(position) {
       knob.rotation.x += Math.PI / 2;
       if (station.isLit) {
         labAudio.playIgnite();
+        labAudio.setHumLoop('bunsen', true, 320, 'bandpass', 0.024);
         player.unlockAchievement?.('first_flame');
-      } else labAudio.playBeep(640);
+      } else {
+        labAudio.setHumLoop('bunsen', false);
+        labAudio.playBeep(640);
+      }
       player.notify(`Bunsen Burner ${station.isLit ? 'ignited' : 'extinguished'}.`);
     },
     update: (dt, time) => {
@@ -2280,6 +2311,7 @@ export function createMeltingPointApparatus(position) {
 export function createMysteryStation(position, onDispenseMystery) {
   const root = new THREE.Group();
   root.position.copy(position);
+  addContactShadow(root, 0.18, 0.16, 0.62);
 
   const box = new THREE.Mesh(
     createRoundedBoxGeo(0.28, 0.14, 0.24, 0.014),
@@ -2341,6 +2373,7 @@ export function createMysteryStation(position, onDispenseMystery) {
 export function createTestTubeRack(position, count = 3) {
   const root = new THREE.Group();
   root.position.copy(position);
+  addContactShadow(root, 0.14, 0.06, 0.52);
 
   const deckMat = new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.35, metalness: 0.65 });
   const steel = makeSteelMat(0xcbd5e1, 0.25);
@@ -2348,17 +2381,18 @@ export function createTestTubeRack(position, count = 3) {
   const pitch = count === 3 ? 0.07 : 0.08;
   const w = Math.max(0.18, count * pitch + 0.05);
 
-  // Anodized lower base plate + recessed rubber seat pads
-  const base = new THREE.Mesh(new THREE.BoxGeometry(w, 0.012, 0.07), deckMat);
+  // Rounded anodized lower base plate + recessed rubber seat pads + snap slots
+  const base = new THREE.Mesh(createRoundedBoxGeo(w, 0.012, 0.07, 0.008), deckMat);
   base.position.y = 0.006;
   root.add(base);
 
   // Front & back upper rails flanking open circular tube holder collars (tubes sit INSIDE open rings!)
   for (const rz of [-0.025, 0.025]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(w, 0.008, 0.016), deckMat);
+    const rail = new THREE.Mesh(createRoundedBoxGeo(w, 0.008, 0.016, 0.004), deckMat);
     rail.position.set(0, 0.095, rz);
     root.add(rail);
   }
+  const slots = [];
   const startX = -((count - 1) * pitch) / 2;
   for (let i = 0; i < count; i++) {
     const hx = startX + i * pitch;
@@ -2371,6 +2405,11 @@ export function createTestTubeRack(position, count = 3) {
     cup.rotation.x = Math.PI / 2;
     cup.position.set(hx, 0.013, 0);
     root.add(cup);
+    slots.push({
+      owner: null,
+      worldPos: new THREE.Vector3(position.x + hx, position.y + 0.012, position.z),
+      occupant: null
+    });
   }
 
   for (const sx of [-w / 2 + 0.012, w / 2 - 0.012]) {
@@ -2378,6 +2417,29 @@ export function createTestTubeRack(position, count = 3) {
     post.position.set(sx, 0.052, 0);
     root.add(post);
   }
+
+  const rack = {
+    type: 'equipment',
+    equipKind: 'rack',
+    name: `Test Tube Holder Rack (${count}-Slot)`,
+    badge: 'GLASSWARE RACK',
+    mesh: root,
+    slots,
+    getDetails: () => `Capacity: ${slots.filter((s) => s.occupant).length} / ${count} test tubes seated cleanly.\nHold a Test Tube & press [E] to rack it safely!`,
+    getActions: (player) =>
+      player.heldItem?.kind === 'testtube' ? ['[E] Snap Test Tube into Rack Ring'] : ['Hold a Test Tube & press [E] to store'],
+    interact: (player) => {
+      const free = slots.find((s) => !s.occupant);
+      if (player.heldItem?.kind === 'testtube' && free) {
+        player.placeHeldInSlot(free);
+      } else {
+        player.notify(free ? 'Hold a Test Tube to snap it into an open rack ring.' : 'Test Tube Rack is currently full.', 'warn');
+      }
+    }
+  };
+  slots.forEach((s) => { s.owner = rack; });
+  tagEntity(root, rack);
+  root.userData.rackEntity = rack;
   return root;
 }
 
@@ -2488,9 +2550,10 @@ export function createCryoChiller(position) {
 export function createVacuumFilter(position) {
   const root = new THREE.Group();
   root.position.copy(position);
+  addContactShadow(root, 0.14, 0.14, 0.58);
 
   const stand = new THREE.Mesh(
-    new THREE.BoxGeometry(0.22, 0.02, 0.22),
+    createRoundedBoxGeo(0.22, 0.02, 0.22, 0.012),
     new THREE.MeshStandardMaterial({ color: 0x1e2530, roughness: 0.45, metalness: 0.4 })
   );
   stand.position.y = 0.01;

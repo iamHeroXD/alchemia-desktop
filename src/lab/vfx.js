@@ -142,6 +142,7 @@ export class LabVfxSystem {
     this.scene = scene;
     this.particles = [];
     this.shockwaves = [];
+    this.spills = [];
     this.emitters = [];
     this.shakeIntensity = 0;
 
@@ -277,6 +278,29 @@ export class LabVfxSystem {
       ring.position.set(worldPos.x, worldPos.y + 0.004, worldPos.z);
       this.scene.add(ring);
       this.shockwaves.push({ mesh: ring, age: 0, maxAge: 0.7, maxScale: 6.5 });
+      return;
+    }
+
+    if (kind === 'spill') {
+      if (this.spills.length >= 10) {
+        const oldest = this.spills.shift();
+        this.scene.remove(oldest.mesh);
+        oldest.mesh.material.dispose();
+      }
+      const pMat = new THREE.MeshPhysicalMaterial({
+        color: colorHex,
+        transparent: true,
+        opacity: 0.62,
+        roughness: 0.06,
+        clearcoat: 1.0,
+        depthWrite: false
+      });
+      const rad = 0.055 + Math.random() * 0.04;
+      const puddle = new THREE.Mesh(new THREE.CircleGeometry(rad, 18), pMat);
+      puddle.rotation.x = -Math.PI / 2;
+      puddle.position.set(worldPos.x + (Math.random() - 0.5) * 0.05, worldPos.y + 0.0025, worldPos.z + (Math.random() - 0.5) * 0.05);
+      this.scene.add(puddle);
+      this.spills.push({ mesh: puddle, age: 0, maxAge: 18.0 });
       return;
     }
 
@@ -619,6 +643,18 @@ export class LabVfxSystem {
       } else {
         s.mesh.scale.setScalar(1 + t * s.maxScale);
         s.mesh.material.opacity = 0.72 * Math.pow(1 - t, 1.6);
+      }
+    }
+
+    for (let i = this.spills.length - 1; i >= 0; i--) {
+      const sp = this.spills[i];
+      sp.age += dt;
+      if (sp.age >= sp.maxAge) {
+        this.scene.remove(sp.mesh);
+        sp.mesh.material.dispose();
+        this.spills.splice(i, 1);
+      } else if (sp.age > sp.maxAge * 0.75) {
+        sp.mesh.material.opacity = 0.62 * (1 - (sp.age - sp.maxAge * 0.75) / (sp.maxAge * 0.25));
       }
     }
 

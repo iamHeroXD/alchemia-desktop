@@ -98,26 +98,50 @@ export class LabPlayer {
     this.pourSplashAccum = 0;
     this.pourTimer = 0;
 
-    // First-Person Nitrile-Gloved Lab Hand & Coat Cuff anchored to Camera
+    // Anatomically contoured Nitrile-Gloved Lab Hand & Tapered Forearm Cuff
     this.gloveGroup = new THREE.Group();
-    const gloveMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.42, metalness: 0.08 });
-    const cuffMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72 });
-    const palm = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.036, 0.082), gloveMat);
-    palm.position.set(0.015, -0.025, 0.045);
+    const gloveMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.44, metalness: 0.06, clearcoat: 0.25 });
+    const palmShape = new THREE.Shape();
+    palmShape.moveTo(-0.028, -0.022);
+    palmShape.quadraticCurveTo(-0.034, 0.018, -0.024, 0.044);
+    palmShape.quadraticCurveTo(0, 0.052, 0.026, 0.044);
+    palmShape.quadraticCurveTo(0.034, 0.016, 0.028, -0.022);
+    palmShape.closePath();
+    const palmGeo = new THREE.ExtrudeGeometry(palmShape, { depth: 0.028, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 3 });
+    palmGeo.center();
+    const palm = new THREE.Mesh(palmGeo, gloveMat);
+    palm.rotation.y = Math.PI / 2.2;
+    palm.position.set(0.022, -0.018, 0.046);
     this.gloveGroup.add(palm);
-    for (let f = 0; f < 3; f++) {
-      const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, 0.036, 4, 8), gloveMat);
-      finger.rotation.z = Math.PI / 2.2;
-      finger.position.set(-0.018, -0.012 + f * 0.016, 0.015);
-      this.gloveGroup.add(finger);
+
+    // 4 curved articulated finger wraps (proximal + distal phalanges)
+    for (let f = 0; f < 4; f++) {
+      const fGroup = new THREE.Group();
+      const prox = new THREE.Mesh(new THREE.CapsuleGeometry(0.0068, 0.026, 5, 10), gloveMat);
+      prox.rotation.z = Math.PI / 2.15;
+      prox.position.set(-0.012, 0, 0);
+      fGroup.add(prox);
+      const dist = new THREE.Mesh(new THREE.CapsuleGeometry(0.0058, 0.02, 5, 10), gloveMat);
+      dist.rotation.z = Math.PI / 1.55;
+      dist.position.set(-0.034, -0.006, 0);
+      fGroup.add(dist);
+      fGroup.position.set(-0.006, -0.024 + f * 0.014, 0.012 + (f === 0 || f === 3 ? 0.006 : 0));
+      fGroup.rotation.y = -0.18;
+      this.gloveGroup.add(fGroup);
     }
-    const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.028, 4, 8), gloveMat);
-    thumb.rotation.x = Math.PI / 3;
-    thumb.position.set(-0.01, 0.012, 0.045);
-    this.gloveGroup.add(thumb);
-    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.14, 12), cuffMat);
-    wrist.rotation.x = Math.PI / 2;
-    wrist.position.set(0.028, -0.035, 0.145);
+    const thumbBase = new THREE.Mesh(new THREE.CapsuleGeometry(0.0078, 0.026, 5, 10), gloveMat);
+    thumbBase.rotation.set(0.55, 0.35, 0.72);
+    thumbBase.position.set(-0.006, 0.02, 0.048);
+    this.gloveGroup.add(thumbBase);
+
+    const cuffMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.78 });
+    const cuffRim = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.005, 8, 18), gloveMat);
+    cuffRim.position.set(0.032, -0.03, 0.088);
+    this.gloveGroup.add(cuffRim);
+    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.039, 0.16, 16), cuffMat);
+    wrist.rotation.x = Math.PI / 2.1;
+    wrist.rotation.z = -0.12;
+    wrist.position.set(0.038, -0.044, 0.165);
     this.gloveGroup.add(wrist);
     this.gloveGroup.visible = false;
     this.scene.add(this.gloveGroup);
@@ -1134,7 +1158,10 @@ export class LabPlayer {
     } else {
       const forward = new THREE.Vector3(0, 0, -0.7).applyEuler(new THREE.Euler(0, this.yaw, 0));
       const dropPos = this.camera.position.clone().add(forward);
-      dropPos.y = 0.933;
+      const surf = this.placeSurfaces.find(
+        (s) => dropPos.x >= s.minX && dropPos.x <= s.maxX && dropPos.z >= s.minZ && dropPos.z <= s.maxZ
+      );
+      dropPos.y = surf ? surf.y : 0.0;
       this.placeHeldAt(dropPos);
     }
   }

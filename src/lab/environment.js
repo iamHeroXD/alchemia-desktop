@@ -655,6 +655,7 @@ export function buildLabEnvironment(scene, renderer) {
   interactables.push(faucetState);
 
   // 6. Triple Walk-In Chemical Fume Hoods (Hood A @ X=3.6, Hood B @ X=6.9, Energetic Hood C @ X=10.2)
+  const hoodStates = [];
   const buildFumeHood = (label, hx, hz) => {
     const hoodGroup = new THREE.Group();
     hoodGroup.position.set(hx, 0, hz);
@@ -751,9 +752,11 @@ export function buildLabEnvironment(scene, renderer) {
         switchLed.material.emissive.setHex(state.fanOn ? 0x10b981 : 0xef4444);
         const hoodChip = document.getElementById('hud-hood-status');
         if (hoodChip) {
-          hoodChip.textContent = state.fanOn ? 'Hood: ACTIVE' : 'Hood: OFF';
-          hoodChip.style.color = state.fanOn ? '#34d399' : '#cbd5e1';
+          const anyOn = hoodStates.some((h) => h.fanOn);
+          hoodChip.textContent = anyOn ? 'Hood: ACTIVE' : 'Hood: OFF';
+          hoodChip.style.color = anyOn ? '#34d399' : '#cbd5e1';
         }
+        labAudio.setHumLoop('hood', hoodStates.some((h) => h.fanOn), 165, 'lowpass', 0.035);
         player.notify(`${label} exhaust ${state.fanOn ? 'engaged & sash lowered' : 'turned off & sash raised'}.`);
       },
       update: (dt) => {
@@ -763,13 +766,13 @@ export function buildLabEnvironment(scene, renderer) {
     };
     switchBox.traverse((c) => { c.userData.entity = state; });
     interactables.push(state);
+    hoodStates.push(state);
     return state;
   };
 
   const fumeHoodState = buildFumeHood('Chemical Fume Hood A', 3.6, -9.35);
-  const hoodB = buildFumeHood('Energetic Reactions Hood B', 6.9, -9.35);
-  const hoodC = buildFumeHood('Containment Fume Hood C', 10.2, -9.35);
-  const hoodStates = [fumeHoodState, hoodB, hoodC];
+  buildFumeHood('Energetic Reactions Hood B', 6.9, -9.35);
+  buildFumeHood('Containment Fume Hood C', 10.2, -9.35);
 
   // Floor Hazard Caution Strip marking Fume Hood containment perimeter
   const hoodCautionStrip = new THREE.Mesh(

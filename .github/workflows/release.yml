@@ -1,0 +1,43 @@
+name: Build & Release Alchemia Desktop
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+      - run: node tests/verify_chemistry.mjs
+      - run: npm run build
+
+      - name: Build & Publish Windows / macOS / Linux Installers
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            npx electron-builder --win nsis --publish always
+          elif [ "${{ runner.os }}" = "macOS" ]; then
+            npx electron-builder --mac dmg zip --publish always
+          else
+            npx electron-builder --linux AppImage --publish always
+          fi
+        shell: bash

@@ -4,6 +4,7 @@ class LabAudio {
     this.noiseBuffer = null;
     this.waterSource = null;
     this.waterGain = null;
+    this.hums = {};
     this.muted = false;
   }
 
@@ -12,7 +13,45 @@ class LabAudio {
     if (this.muted && this.waterGain && this.ctx) {
       this.waterGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
     }
+    if (this.muted && this.ctx) {
+      for (const h of Object.values(this.hums)) {
+        h.gain?.gain?.setTargetAtTime(0.0001, this.ctx.currentTime, 0.05);
+      }
+    }
     return this.muted;
+  }
+
+  setHumLoop(key, active, freq = 220, filterType = 'lowpass', gainVal = 0.03) {
+    if (this.muted) active = false;
+    if (active) {
+      const ctx = this.ensure();
+      if (!ctx || !this.noiseBuffer) return;
+      if (!this.hums[key]) {
+        const src = ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        src.loop = true;
+        const flt = ctx.createBiquadFilter();
+        flt.type = filterType;
+        flt.frequency.value = freq;
+        if (filterType === 'bandpass') flt.Q.value = 1.4;
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, ctx.currentTime);
+        src.connect(flt);
+        flt.connect(g);
+        g.connect(ctx.destination);
+        src.start();
+        this.hums[key] = { src, gain: g };
+      }
+      this.hums[key].gain.gain.setTargetAtTime(gainVal, ctx.currentTime, 0.12);
+    } else if (this.hums[key] && this.ctx) {
+      const entry = this.hums[key];
+      delete this.hums[key];
+      entry.gain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.1);
+      setTimeout(() => {
+        try { entry.src?.stop(); } catch {}
+        try { entry.gain?.disconnect(); } catch {}
+      }, 280);
+    }
   }
 
   ensure() {
