@@ -920,6 +920,87 @@ export class ChemicalMixture {
       notify('CHROMIUM PEROXIDE: Cr₂O₇²⁻ + 4 H₂O₂ + 2 H⁺ → 2 CrO₅(Royal Blue!) → Cr³⁺(Emerald)!');
     }
 
+    // --- COMPLETE +1 / +2 & JEE PRACTICAL SALT ANALYSIS CONFIRMATORY SUITE ---
+    // 36. Cu²⁺ + K₄[Fe(CN)₆] -> Chocolate Brown Copper Ferrocyanide
+    if (!this.completedReactions.has('cu_ferro') && this.hasAny(['CuSO4', 'CuCl2'], 1.5) && this.has('K4FeCN6', 1.5)) {
+      this.completedReactions.add('cu_ferro');
+      this.addPrecipitate('Copper Ferrocyanide', 'Cu₂[Fe(CN)₆]', 0x5c2d16, 1.8);
+      notify('Cu²⁺ CONFIRMED: 2 Cu²⁺ + [Fe(CN)₆]⁴⁻ → Cu₂[Fe(CN)₆]↓ (Chocolate Brown!)');
+    }
+    // 37. Zn²⁺ + NaOH -> White Zn(OH)₂ (Amphoteric — dissolves in excess NaOH!)
+    if (!this.completedReactions.has('zn_oh') && this.has('ZnSO4', 2) && this.has('NaOH', 2)) {
+      this.completedReactions.add('zn_oh');
+      if ((this.components.NaOH || 0) > (this.components.ZnSO4 || 0) * 1.4) {
+        notify('Zn²⁺ AMPHOTERIC: Excess NaOH dissolves Zn(OH)₂↓ → [Zn(OH)₄]²⁻ (Clear)!');
+      } else {
+        this.addPrecipitate('Zinc Hydroxide', 'Zn(OH)₂', 0xd8dee6, 1.4);
+        notify('Zn²⁺ TEST: ZnSO₄ + 2 NaOH → Zn(OH)₂↓ (White; soluble in excess NaOH!)');
+      }
+    }
+    // 38. Al³⁺ + NH₃ -> Gelatinous White Al(OH)₃
+    if (!this.completedReactions.has('al_oh') && this.has('AlCl3', 1.5) && this.has('NH3', 1.5)) {
+      this.completedReactions.add('al_oh');
+      this.addPrecipitate('Aluminum Hydroxide', 'Al(OH)₃', 0xdce3eb, 1.6);
+      notify('Gr III Al³⁺ CONFIRMED: AlCl₃ + 3 NH₄OH → Al(OH)₃↓ (Gelatinous White!)');
+    }
+    // 39. Mn²⁺ + Na₂S -> Buff-Pink MnS
+    if (!this.completedReactions.has('mn_s') && this.has('MnSO4', 1.5) && this.has('Na2S', 1.5)) {
+      this.completedReactions.add('mn_s');
+      this.addPrecipitate('Manganese Sulfide', 'MnS', 0xf9a8d4, 1.5);
+      notify('Gr IV Mn²⁺ CONFIRMED: Mn²⁺ + S²⁻ → MnS↓ (Buff-Pink Precipitate!)');
+    }
+    // 40. Ni²⁺ + NaOH -> Apple-Green Ni(OH)₂
+    if (!this.completedReactions.has('ni_oh') && this.has('NiSO4', 1.5) && this.has('NaOH', 1.5)) {
+      this.completedReactions.add('ni_oh');
+      this.addPrecipitate('Nickel(II) Hydroxide', 'Ni(OH)₂', 0x4ade80, 1.5);
+      notify('Gr IV Ni²⁺ TEST: Ni²⁺ + 2 OH⁻ → Ni(OH)₂↓ (Apple-Green Precipitate!)');
+    }
+    // 41. Co²⁺ + KSCN -> Deep Blue [Co(SCN)₄]²⁻
+    if (!this.completedReactions.has('co_scn') && this.has('CoCl2', 1.5) && this.has('KSCN', 1.5)) {
+      this.completedReactions.add('co_scn');
+      this.flashTimer = 2.6; this.flashColor = 0x2563eb;
+      this.emitVfx('plasma', 0x3b82f6, 7);
+      notify('Co²⁺ CONFIRMED: Co²⁺ + 4 SCN⁻ → [Co(SCN)₄]²⁻ (Intense Blue Complex!)');
+    }
+    // 42. CO₃²⁻ + Ca(OH)₂ -> Milky White CaCO₃ (Limewater Test!)
+    if (!this.completedReactions.has('co3_lime') && this.hasAny(['Na2CO3', 'NaHCO3'], 1.5) && this.has('CaOH2', 1.5)) {
+      this.completedReactions.add('co3_lime');
+      this.addPrecipitate('Calcium Carbonate', 'CaCO₃', 0xd8dee6, 1.7);
+      notify('CO₃²⁻ CONFIRMED: CO₃²⁻ + Ca(OH)₂ → CaCO₃↓ (Milky White Limewater!)');
+    }
+    // 43. S²⁻ + Pb²⁺ -> Jet-Black PbS
+    if (!this.completedReactions.has('s_pbs') && this.has('Na2S', 1.5) && this.has('PbNO3', 1.5)) {
+      this.completedReactions.add('s_pbs');
+      this.addPrecipitate('Lead(II) Sulfide', 'PbS', 0x0f172a, 1.8);
+      notify('S²⁻ CONFIRMED: Pb²⁺ + S²⁻ → PbS↓ (Jet-Black Precipitate!)');
+    }
+    // 44. Br⁻ + AgNO₃ -> Pale Yellow AgBr
+    if (!this.completedReactions.has('br_ag') && this.has('KBr', 1.5) && this.has('AgNO3', 1.5)) {
+      this.completedReactions.add('br_ag');
+      this.addPrecipitate('Silver Bromide', 'AgBr', 0xfef08a, 1.6);
+      notify('Br⁻ CONFIRMED: Ag⁺ + Br⁻ → AgBr↓ (Pale Yellow, sparingly sol. in NH₃!)');
+    }
+    // 45. CH₃COO⁻ + FeCl₃ -> Wine-Red [Fe(CH₃COO)₃] Complex
+    if (!this.completedReactions.has('acetate_fe') && this.has('CH3COOH', 1.5) && this.has('FeCl3', 1.5)) {
+      this.completedReactions.add('acetate_fe');
+      this.flashTimer = 2.4; this.flashColor = 0x991b1b;
+      notify('CH₃COO⁻ CONFIRMED: 3 CH₃COO⁻ + Fe³⁺ → Fe(CH₃COO)₃ (Wine-Red Complex!)');
+    }
+    // 46. NO₂⁻ + KI + Starch + Acid -> Deep Blue Starch-Iodine
+    if (!this.completedReactions.has('no2_starch') && this.has('NaNO2', 1.5) && this.has('KI', 1.5) && this.has('Starch', 0.5) && this.hasAny(['HCl', 'H2SO4'], 1)) {
+      this.completedReactions.add('no2_starch');
+      this.flashTimer = 2.8; this.flashColor = 0x1e3a8a;
+      this.emitVfx('plasma', 0x3b82f6, 8);
+      notify('NO₂⁻ CONFIRMED: 2 NO₂⁻ + 2 I⁻ + 4 H⁺ → I₂ + 2 NO↑ (Deep Blue w/ Starch!)');
+    }
+    // 47. CrO₄²⁻ + Ba²⁺/Pb²⁺ -> Canary Yellow BaCrO₄ / PbCrO₄
+    if (!this.completedReactions.has('cro4_yellow') && this.has('K2CrO4', 1.5) && this.hasAny(['BaCl2', 'PbNO3'], 1.5)) {
+      this.completedReactions.add('cro4_yellow');
+      const ion = this.has('PbNO3', 1.5) ? 'PbCrO₄' : 'BaCrO₄';
+      this.addPrecipitate(ion === 'PbCrO₄' ? 'Lead Chromate' : 'Barium Chromate', ion, 0xfacc15, 1.8);
+      notify(`${ion === 'PbCrO₄' ? 'Pb²⁺' : 'Ba²⁺'} CONFIRMED: Bright Canary Yellow ${ion}↓!`);
+    }
+
     // 27. Elephant Toothpaste: H2O2 + KI or MnO2
     if (this.has('H2O2', 4) && (this.has('KI', 1) || (this.solidGrams.MnO2 || 0) > 0.1)) {
       const amt = Math.min(this.components.H2O2, 28);

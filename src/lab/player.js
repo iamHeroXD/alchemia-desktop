@@ -98,53 +98,79 @@ export class LabPlayer {
     this.pourSplashAccum = 0;
     this.pourTimer = 0;
 
-    // Anatomically contoured Nitrile-Gloved Lab Hand & Tapered Forearm Cuff
+    // Sculpted Anatomical Nitrile-Gloved Lab Hand, Knuckle Detail, Wristwatch & Lab-Coat Sleeve
     this.gloveGroup = new THREE.Group();
-    const gloveMat = new THREE.MeshPhysicalMaterial({ color: 0x0284c7, roughness: 0.44, metalness: 0.06, clearcoat: 0.25 });
+    const gloveMat = new THREE.MeshPhysicalMaterial({ color: 0x0369a1, roughness: 0.48, metalness: 0.04, clearcoat: 0.18, clearcoatRoughness: 0.42 });
+    const knuckleMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.52, metalness: 0.04 });
     const palmShape = new THREE.Shape();
-    palmShape.moveTo(-0.028, -0.022);
-    palmShape.quadraticCurveTo(-0.034, 0.018, -0.024, 0.044);
-    palmShape.quadraticCurveTo(0, 0.052, 0.026, 0.044);
-    palmShape.quadraticCurveTo(0.034, 0.016, 0.028, -0.022);
+    palmShape.moveTo(-0.029, -0.024);
+    palmShape.quadraticCurveTo(-0.036, 0.018, -0.025, 0.046);
+    palmShape.quadraticCurveTo(0, 0.055, 0.027, 0.046);
+    palmShape.quadraticCurveTo(0.036, 0.016, 0.029, -0.024);
     palmShape.closePath();
-    const palmGeo = new THREE.ExtrudeGeometry(palmShape, { depth: 0.028, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.008, bevelSegments: 3 });
+    const palmGeo = new THREE.ExtrudeGeometry(palmShape, { depth: 0.028, bevelEnabled: true, bevelThickness: 0.009, bevelSize: 0.008, bevelSegments: 4 });
     palmGeo.center();
     const palm = new THREE.Mesh(palmGeo, gloveMat);
     palm.rotation.y = Math.PI / 2.2;
     palm.position.set(0.022, -0.018, 0.046);
     this.gloveGroup.add(palm);
 
-    // 4 curved articulated finger wraps (proximal + distal phalanges)
+    // 4 sculpted 3-segment articulated fingers + knuckle ridge pads
     for (let f = 0; f < 4; f++) {
       const fGroup = new THREE.Group();
-      const prox = new THREE.Mesh(new THREE.CapsuleGeometry(0.0068, 0.026, 5, 10), gloveMat);
-      prox.rotation.z = Math.PI / 2.15;
+      const knk = new THREE.Mesh(new THREE.SphereGeometry(0.0076, 8, 8), knuckleMat);
+      fGroup.add(knk);
+      const prox = new THREE.Mesh(new THREE.CapsuleGeometry(0.0068, 0.024, 6, 12), gloveMat);
+      prox.rotation.z = Math.PI / 2.1;
       prox.position.set(-0.012, 0, 0);
       fGroup.add(prox);
-      const dist = new THREE.Mesh(new THREE.CapsuleGeometry(0.0058, 0.02, 5, 10), gloveMat);
-      dist.rotation.z = Math.PI / 1.55;
-      dist.position.set(-0.034, -0.006, 0);
-      fGroup.add(dist);
-      fGroup.position.set(-0.006, -0.024 + f * 0.014, 0.012 + (f === 0 || f === 3 ? 0.006 : 0));
+      const mid = new THREE.Mesh(new THREE.CapsuleGeometry(0.006, 0.017, 6, 12), gloveMat);
+      mid.rotation.z = Math.PI / 1.65;
+      mid.position.set(-0.031, -0.005, 0);
+      fGroup.add(mid);
+      const tip = new THREE.Mesh(new THREE.CapsuleGeometry(0.0052, 0.011, 5, 10), knuckleMat);
+      tip.rotation.z = Math.PI / 1.38;
+      tip.position.set(-0.042, -0.014, 0);
+      fGroup.add(tip);
+      const lenScale = f === 1 ? 1.08 : f === 2 ? 1.02 : f === 3 ? 0.88 : 0.96;
+      fGroup.scale.set(lenScale, 1, 1);
+      fGroup.position.set(-0.005, -0.024 + f * 0.0145, 0.012 + (f === 0 || f === 3 ? 0.006 : 0));
       fGroup.rotation.y = -0.18;
       this.gloveGroup.add(fGroup);
     }
-    const thumbBase = new THREE.Mesh(new THREE.CapsuleGeometry(0.0078, 0.026, 5, 10), gloveMat);
+    const thumbBase = new THREE.Mesh(new THREE.CapsuleGeometry(0.0082, 0.024, 6, 12), gloveMat);
     thumbBase.rotation.set(0.55, 0.35, 0.72);
-    thumbBase.position.set(-0.006, 0.02, 0.048);
+    thumbBase.position.set(-0.005, 0.02, 0.046);
     this.gloveGroup.add(thumbBase);
+    const thumbTip = new THREE.Mesh(new THREE.CapsuleGeometry(0.0066, 0.018, 5, 10), knuckleMat);
+    thumbTip.rotation.set(0.28, 0.45, 0.92);
+    thumbTip.position.set(-0.018, 0.029, 0.036);
+    this.gloveGroup.add(thumbTip);
 
-    const cuffMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.78 });
-    const cuffRim = new THREE.Mesh(new THREE.TorusGeometry(0.031, 0.005, 8, 18), gloveMat);
+    // Rolled nitrile cuff rim + clean matte lab-coat forearm + subtle matte wristwatch strap
+    const cuffMat = new THREE.MeshStandardMaterial({ color: 0xc2cbd4, roughness: 0.88 });
+    const cuffRim = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.0055, 10, 20), gloveMat);
     cuffRim.position.set(0.032, -0.03, 0.088);
     this.gloveGroup.add(cuffRim);
-    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.039, 0.16, 16), cuffMat);
+    const watchBand = new THREE.Mesh(new THREE.TorusGeometry(0.0325, 0.004, 6, 18), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.55 }));
+    watchBand.position.set(0.034, -0.034, 0.105);
+    this.gloveGroup.add(watchBand);
+    const watchCase = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.018, 0.008), new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.38, metalness: 0.75 }));
+    watchCase.position.set(0.026, -0.004, 0.105);
+    this.gloveGroup.add(watchCase);
+    const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.04, 0.17, 18), cuffMat);
     wrist.rotation.x = Math.PI / 2.1;
     wrist.rotation.z = -0.12;
-    wrist.position.set(0.038, -0.044, 0.165);
+    wrist.position.set(0.038, -0.044, 0.17);
     this.gloveGroup.add(wrist);
     this.gloveGroup.visible = false;
     this.scene.add(this.gloveGroup);
+    this.saltShakeAnim = 0;
+    this.freeCursorMode = false;
+    this.cursorPillEl = document.getElementById('cursor-pill');
+    this.cursorBtnEl = document.getElementById('btn-cursor-hud');
+    this.cursorPillEl?.addEventListener('click', () => this.toggleCursorLock());
+    this.cursorBtnEl?.addEventListener('click', () => this.toggleCursorLock());
 
     // 3D AR Target Indicator above active GPS target (Holographic Blue Diamond + Pulse Ring)
     this.arBeacon = new THREE.Mesh(
@@ -300,8 +326,17 @@ export class LabPlayer {
       this.isLocked = document.pointerLockElement === this.domElement;
       if (this.isLocked) {
         this.hasEntered = true;
+        this.freeCursorMode = false;
+        this.cursorPillEl?.classList.add('hidden');
+        this.cursorBtnEl?.classList.remove('active');
         this.overlayEl.classList.remove('visible');
         this.hudEl.classList.remove('hidden');
+      } else if (this.freeCursorMode) {
+        // Keep the live 3D lab HUD visible so user can click ANY top-right button freely!
+        this.overlayEl.classList.remove('visible');
+        this.hudEl.classList.remove('hidden');
+        this.cursorPillEl?.classList.remove('hidden');
+        this.cursorBtnEl?.classList.add('active');
       } else if (!this.notebookOpen && !this.mapOpen && !this.detailOpen) {
         if (this.hasEntered) {
           document.getElementById('btn-enter-lab')?.classList.add('hidden');
@@ -343,6 +378,11 @@ export class LabPlayer {
       if (code === 'F11') {
         e.preventDefault();
         window.alchemiaDesktop?.toggleFullscreen();
+        return;
+      }
+      if (code === 'KeyU' || code === 'AltLeft') {
+        e.preventDefault();
+        this.toggleCursorLock();
         return;
       }
       if (code === 'KeyK') {
@@ -1033,6 +1073,19 @@ export class LabPlayer {
     }
   }
 
+  toggleCursorLock() {
+    if (this.isLocked) {
+      this.freeCursorMode = true;
+      document.exitPointerLock?.();
+      this.notify('Cursor Unlocked — click any top-right button, or press [U] to resume.');
+    } else {
+      this.freeCursorMode = false;
+      this.cursorPillEl?.classList.add('hidden');
+      this.cursorBtnEl?.classList.remove('active');
+      this.lock();
+    }
+  }
+
   handlePour() {
     const target = this.aimedEntity;
     if (!this.heldItem) {
@@ -1095,8 +1148,30 @@ export class LabPlayer {
       return;
     }
 
+    // Fill held vessel directly from Wet Sink DI Water Faucet!
+    if (target?.type === 'faucet' && this.heldItem?.type === 'vessel') {
+      const added = this.heldItem.mixture.addReagent('H2O', this.pourVolume, 22.0, this.onReaction);
+      if (added > 0) {
+        this.heldItem.updateVisuals();
+        this.updateHeldHud();
+        labAudio.playPour();
+        if (this.vfxSystem) {
+          const wp = new THREE.Vector3();
+          target.mesh.getWorldPosition(wp);
+          wp.x -= 0.23; wp.y -= 0.04;
+          this.vfxSystem.trigger('splash', wp, 0xbae6fd, 8);
+          this.vfxSystem.trigger('ripple', wp, 0xe0f2fe, 1);
+        }
+        this.notify(`Filled +${added.toFixed(1)} mL Deionized Water (H₂O) → ${this.heldItem.name}`);
+        this.checkArProgress({ reagentId: 'H2O' });
+      } else {
+        this.notify(`${this.heldItem.name} is full!`, 'warn');
+      }
+      return;
+    }
+
     if (!target || target.type !== 'vessel' || target === this.heldItem) {
-      this.notify('Aim at a beaker, flask, crucible, cylinder, or test tube.', 'warn');
+      this.notify('Aim at a beaker, flask, crucible, cylinder, test tube, or the DI water faucet.', 'warn');
       return;
     }
 
@@ -1112,9 +1187,19 @@ export class LabPlayer {
       if (added > 0) {
         target.updateVisuals();
         this.pourTilt = 1.0;
-        this.triggerPourStream(target, r.color);
-        if (r.state === 'solid') labAudio.playGlassClink(1.4);
-        else labAudio.playPour();
+        if (r.state === 'solid') {
+          this.saltShakeAnim = 1.0;
+          labAudio.playGlassClink(1.4);
+          if (this.vfxSystem) {
+            const wp = new THREE.Vector3();
+            target.mesh.getWorldPosition(wp);
+            wp.y += (target.spec?.h || 0.12) * 0.9;
+            this.vfxSystem.trigger('crystals', wp, r.color || 0xf1f5f9, 10);
+          }
+        } else {
+          this.triggerPourStream(target, r.color);
+          labAudio.playPour();
+        }
         const unitLabel =
           r.state === 'solid'
             ? `${added.toFixed(1)} g`
@@ -1163,7 +1248,7 @@ export class LabPlayer {
     this.pourSplashAccum = 0.08;
     this.pourStreamMat.color.setHex(colorHex);
     this.pourStream.visible = true;
-    this.pourTimer = 0.42;
+    this.pourTimer = 0.62;
     this._updatePourArcGeometry();
   }
 
@@ -1544,20 +1629,24 @@ export class LabPlayer {
       }
     }
 
-    // Held item transform + nitrile gloved hand + dynamic velocity liquid slosh + cap pop animation
+    // Held item transform + sculpted nitrile hand + subtle idle breathing + pour arc + salt shake animation
     if (this.heldItem) {
-      this.pourTilt = Math.max(0, this.pourTilt - dt * 2.4);
+      this.pourTilt = Math.max(0, this.pourTilt - dt * 1.9);
+      this.saltShakeAnim = Math.max(0, this.saltShakeAnim - dt * 2.2);
       this.swirlAnim = Math.max(0, this.swirlAnim - dt * 2.0);
       const sx = this.swirlAnim > 0 ? Math.cos(time * 22) * 0.03 * this.swirlAnim : 0;
       const sz = this.swirlAnim > 0 ? Math.sin(time * 22) * 0.03 * this.swirlAnim : 0;
-      const lunge = Math.sin(this.pourTilt * Math.PI) * 0.14;
-      const offset = new THREE.Vector3(0.26 - lunge * 0.65 + sx, -0.22 + lunge * 0.55, -0.48 - lunge * 1.15 + sz);
+      const breatheY = Math.sin(time * 1.9) * 0.0045;
+      const shakeY = this.saltShakeAnim > 0 ? Math.abs(Math.sin(time * 36)) * 0.038 * this.saltShakeAnim : 0;
+      const easeTilt = this.pourTilt * this.pourTilt * (3 - 2 * this.pourTilt);
+      const lunge = Math.sin(easeTilt * Math.PI) * 0.17;
+      const offset = new THREE.Vector3(0.26 - lunge * 0.72 + sx, -0.22 + breatheY + shakeY + lunge * 0.52, -0.48 - lunge * 1.1 + sz);
       offset.applyQuaternion(this.camera.quaternion);
       const targetPos = this.camera.position.clone().add(offset);
-      this.heldItem.mesh.position.lerp(targetPos, Math.min(1, dt * 26));
+      this.heldItem.mesh.position.lerp(targetPos, Math.min(1, dt * 24));
       this.heldItem.mesh.quaternion.copy(this.camera.quaternion);
-      this.heldItem.mesh.rotateZ(this.pourTilt * 0.92);
-      this.heldItem.mesh.rotateX(-this.pourTilt * 0.48);
+      this.heldItem.mesh.rotateZ(easeTilt * 1.08 + Math.sin(time * 36) * 0.14 * this.saltShakeAnim);
+      this.heldItem.mesh.rotateX(-easeTilt * 0.52);
 
       this.gloveGroup.visible = true;
       this.gloveGroup.position.copy(this.heldItem.mesh.position);
@@ -1568,9 +1657,9 @@ export class LabPlayer {
         this.heldItem.moveTiltZ = this.velocity.x * 0.028;
       }
       if (this.heldItem.type === 'bottle' && this.heldItem.capMesh) {
-        const lift = this.pourTilt > 0.05 ? 0.032 : 0;
+        const lift = this.pourTilt > 0.05 ? 0.038 : 0;
         this.heldItem.capMesh.position.y = this.heldItem.capHomeY + lift;
-        this.heldItem.capMesh.position.x = lift * 0.8;
+        this.heldItem.capMesh.position.x = lift * 0.9;
       }
     } else {
       this.gloveGroup.visible = false;
@@ -1580,12 +1669,13 @@ export class LabPlayer {
       this.pourTimer -= dt;
       this._updatePourArcGeometry();
       this.pourSplashAccum += dt;
-      if (this.vfxSystem && this.pourTargetVessel && this.pourSplashAccum >= 0.085) {
+      if (this.vfxSystem && this.pourTargetVessel && this.pourSplashAccum >= 0.07) {
         this.pourSplashAccum = 0;
         const sp = this._tmpVec;
         this.pourTargetVessel.mesh.getWorldPosition(sp);
         sp.y += (this.pourTargetVessel.spec?.h || 0.14) * 0.45;
-        this.vfxSystem.trigger('splash', sp, this.pourSplashColor, 4);
+        this.vfxSystem.trigger('splash', sp, this.pourSplashColor, 5);
+        this.vfxSystem.trigger('ripple', sp, this.pourSplashColor, 1);
       }
       if (this.pourTimer <= 0) {
         this.pourStream.visible = false;

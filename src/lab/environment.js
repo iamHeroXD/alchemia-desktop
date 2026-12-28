@@ -608,23 +608,19 @@ export function buildLabEnvironment(scene, renderer) {
     _splashTimer: 0,
     _splashPos: new THREE.Vector3(12.41, 0.962, -0.5),
     mesh: faucetGroup,
-    getDetails: () => `Status: ${faucetState.isOpen ? 'RUNNING (2.4 L/min DI Water)' : 'CLOSED'}\nAim while holding a vessel and press [E] or [Q] to rinse clean.`,
-    getActions: () => ['[E] Toggle Water / Rinse Vessel', '[Q] Rinse Held Vessel'],
+    getDetails: () => `Status: ${faucetState.isOpen ? 'RUNNING (2.4 L/min DI Water)' : 'CLOSED'}\nAim while holding a vessel: [F] Fill with DI Water (+mL) • [Q] Rinse Empty.`,
+    getActions: (player) =>
+      player?.heldItem?.type === 'vessel'
+        ? [`[F] Fill +${player.pourVolume} mL H₂O`, '[E] Toggle Water', '[Q] Rinse Empty']
+        : ['[E] Toggle Water', '[Q] Rinse Held Vessel'],
     interact: (player) => {
-      if (player.heldItem && player.heldItem.mixture) {
-        player.heldItem.mixture.clear();
-        player.heldItem.updateVisuals();
-        labAudio.playPour();
-        player.notify('Rinsed vessel clean with deionized water at the sink.');
-        return;
-      }
       faucetState.isOpen = !faucetState.isOpen;
       waterOuter.visible = faucetState.isOpen;
       waterCore.visible = faucetState.isOpen;
       sinkRipple.visible = faucetState.isOpen;
       for (const wd of waterDrops) wd.mesh.visible = faucetState.isOpen;
       labAudio.setWaterRunning(faucetState.isOpen, 1.0);
-      player.notify(`Sink water ${faucetState.isOpen ? 'turned ON' : 'turned OFF'}.`);
+      player.notify(`Sink water ${faucetState.isOpen ? 'turned ON — aim a vessel & press [F] to fill H₂O!' : 'turned OFF'}.`);
     },
     update: (dt, time, _onRxn, vfxSystem) => {
       if (!faucetState.isOpen) return;

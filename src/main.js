@@ -395,6 +395,18 @@ const mysteryStation = createMysteryStation(new THREE.Vector3(1.5, 0.933, -9.3),
 scene.add(mysteryStation.mesh);
 entities.push(mysteryStation);
 
+// Extra handy DI Water (H2O) Wash Bottles on every bench zone so users can always pour water anywhere!
+for (const [wx, wy, wz] of [
+  [-3.15, 0.933, 0.58],
+  [-3.15, 0.933, 4.3],
+  [12.15, 0.933, -1.65]
+]) {
+  const wb = createReagentBottle('H2O', new THREE.Vector3(wx, wy, wz));
+  wb.name = 'Deionized Water Wash Bottle (H₂O)';
+  scene.add(wb.mesh);
+  entities.push(wb);
+}
+
 // --- 5. Triple Walk-In Fume Hoods (Hood A @ 3.6, Hood B @ 6.9, Hood C @ 10.2) ---
 const hoodVessels = [
   ['flask250', new THREE.Vector3(2.95, 0.955, -9.15), 'Hood A Reaction Flask'],
@@ -472,23 +484,43 @@ function renderBook() {
   });
 
   if (activeTab === 'flowchart') {
-    leftFolioEl.textContent = 'CATION GROUP ANALYSIS (GROUPS 0 – VI)';
-    rightFolioEl.textContent = 'ANION PRELIMINARY TESTS';
-    leftEl.innerHTML = `<svg viewBox="0 0 380 340" style="width:100%;height:auto;font-family:Segoe UI,sans-serif;font-size:11px;">
-      <rect x="10" y="10" width="360" height="36" rx="6" fill="#0f172a"/><text x="190" y="32" fill="#38bdf8" text-anchor="middle" font-weight="bold">Gr 0: NH₄⁺ → NaOH + Δ → NH₃↑ (Nessler Brown)</text>
-      <rect x="10" y="56" width="360" height="36" rx="6" fill="#1e293b"/><text x="190" y="78" fill="#f8fafc" text-anchor="middle" font-weight="bold">Gr I: Pb²⁺ → Dil. HCl → White PbCl₂↓ (KI Golden Rain)</text>
-      <rect x="10" y="102" width="360" height="36" rx="6" fill="#0f172a"/><text x="190" y="124" fill="#34d399" text-anchor="middle" font-weight="bold">Gr II: Cu²⁺ → H₂S in HCl → Black CuS↓ (+NH₃ Blue)</text>
-      <rect x="10" y="148" width="360" height="36" rx="6" fill="#1e293b"/><text x="190" y="170" fill="#fbbf24" text-anchor="middle" font-weight="bold">Gr III: Fe³⁺/Al³⁺ → NH₄Cl+NH₄OH (Fe³⁺ KSCN Red)</text>
-      <rect x="10" y="194" width="360" height="36" rx="6" fill="#0f172a"/><text x="190" y="216" fill="#c084fc" text-anchor="middle" font-weight="bold">Gr IV: Zn²⁺/Ni²⁺/Co²⁺ → H₂S in NH₄OH</text>
-      <rect x="10" y="240" width="360" height="36" rx="6" fill="#1e293b"/><text x="190" y="262" fill="#fb7185" text-anchor="middle" font-weight="bold">Gr V: Ba²⁺/Sr²⁺/Ca²⁺ → (NH₄)₂CO₃ (Flame Test)</text>
-      <rect x="10" y="286" width="360" height="36" rx="6" fill="#0f172a"/><text x="190" y="308" fill="#cbd5e1" text-anchor="middle" font-weight="bold">Gr VI: Mg²⁺ → White MgNH₄PO₄↓</text>
+    leftFolioEl.textContent = '+1 / +2 PRACTICAL SALT ANALYSIS MAPS';
+    rightFolioEl.textContent = 'EXAM NOTES, FORMULAS & VIVA TRAPS';
+    leftEl.innerHTML = `<svg viewBox="0 0 380 340" style="width:100%;height:auto;font-family:Segoe UI,sans-serif;font-size:10.5px;">
+      <rect x="10" y="6" width="360" height="34" rx="6" fill="#0f172a"/><text x="190" y="27" fill="#38bdf8" text-anchor="middle" font-weight="bold">Gr 0: NH₄⁺ → NaOH + Δ → NH₃↑ (White fumes w/ HCl)</text>
+      <rect x="10" y="46" width="360" height="34" rx="6" fill="#1e293b"/><text x="190" y="67" fill="#f8fafc" text-anchor="middle" font-weight="bold">Gr I: Pb²⁺ → Dil. HCl → PbCl₂↓ (KI Golden / K₂CrO₄ Yellow)</text>
+      <rect x="10" y="86" width="360" height="34" rx="6" fill="#0f172a"/><text x="190" y="107" fill="#34d399" text-anchor="middle" font-weight="bold">Gr II: Cu²⁺ → H₂S+HCl → CuS↓ (NH₃ Blue / K₄Fe(CN)₆ Brown)</text>
+      <rect x="10" y="126" width="360" height="34" rx="6" fill="#1e293b"/><text x="190" y="147" fill="#fbbf24" text-anchor="middle" font-weight="bold">Gr III: Fe³⁺ (KSCN Red / Prussian Blue) • Al³⁺ (White Al(OH)₃↓)</text>
+      <rect x="10" y="166" width="360" height="34" rx="6" fill="#0f172a"/><text x="190" y="187" fill="#c084fc" text-anchor="middle" font-weight="bold">Gr IV: Zn²⁺ (White) • Mn²⁺ (Pink) • Ni²⁺ (Green) • Co²⁺ (Blue SCN)</text>
+      <rect x="10" y="206" width="360" height="34" rx="6" fill="#1e293b"/><text x="190" y="227" fill="#fb7185" text-anchor="middle" font-weight="bold">Gr V: Ba²⁺ (Yellow CrO₄²⁻/Green) • Sr²⁺ (Crimson) • Ca²⁺ (Brick-Red)</text>
+      <rect x="10" y="246" width="360" height="34" rx="6" fill="#0f172a"/><text x="190" y="267" fill="#cbd5e1" text-anchor="middle" font-weight="bold">Dil. H₂SO₄ Anions: CO₃²⁻ (Limewater) • S²⁻ (PbS Black) • NO₂⁻ (I₂ Blue)</text>
+      <rect x="10" y="286" width="360" height="34" rx="6" fill="#450a0a"/><text x="190" y="307" fill="#fca5a5" text-anchor="middle" font-weight="bold">Conc. H₂SO₄: Cl⁻ (AgCl) • Br⁻ (AgBr) • I⁻ (AgI) • NO₃⁻ (Brown Ring)</text>
     </svg>`;
-    rightEl.innerHTML = `<svg viewBox="0 0 380 320" style="width:100%;height:auto;font-family:Segoe UI,sans-serif;font-size:11px;">
-      <rect x="10" y="10" width="360" height="44" rx="6" fill="#1e293b"/><text x="190" y="29" fill="#38bdf8" text-anchor="middle" font-weight="bold">Dil. H₂SO₄ Group</text><text x="190" y="45" fill="#e2e8f0" text-anchor="middle">CO₃²⁻ (CO₂↑) • S²⁻ (H₂S↑) • SO₃²⁻ (SO₂↑) • NO₂⁻ (NO₂↑)</text>
-      <rect x="10" y="70" width="360" height="44" rx="6" fill="#0f172a"/><text x="190" y="89" fill="#f97316" text-anchor="middle" font-weight="bold">Conc. H₂SO₄ Group</text><text x="190" y="105" fill="#e2e8f0" text-anchor="middle">Cl⁻ (HCl↑) • Br⁻ (Red Br₂↑) • I⁻ (Violet I₂↑) • NO₃⁻ (Brown Ring)</text>
-      <rect x="10" y="130" width="360" height="44" rx="6" fill="#1e293b"/><text x="190" y="149" fill="#34d399" text-anchor="middle" font-weight="bold">Independent Tests</text><text x="190" y="165" fill="#e2e8f0" text-anchor="middle">SO₄²⁻ + BaCl₂ → White BaSO₄↓ (insol. HCl)</text>
-      <rect x="10" y="190" width="360" height="52" rx="6" fill="#450a0a"/><text x="190" y="210" fill="#fca5a5" text-anchor="middle" font-weight="bold">Flame Colors Quick Key</text><text x="190" y="229" fill="#f8fafc" text-anchor="middle">Li⁺/Sr²⁺ Crimson • Na⁺ Gold • K⁺ Lilac • Ba²⁺ Green • Cu²⁺ Emerald</text>
-    </svg>`;
+    rightEl.innerHTML = `
+      <div class="calc-card" style="margin-bottom:8px;">
+        <div class="calc-title">+1 / +2 Titration Formula Sheet (Board Exam)</div>
+        <div style="font-size:11.5px;color:#27272a;line-height:1.55;">
+          • <b>Molarity:</b> M₁V₁ / n₁ = M₂V₂ / n₂<br/>
+          • <b>Redox n-factors:</b> KMnO₄ = <b>5</b> (acidic), Oxalic Acid = <b>2</b>, Mohr's Salt = <b>1</b><br/>
+          • <b>Indicators:</b> KMnO₄ is a <i>self-indicator</i> (colorless → faint permanent pink). HCl/NaOH uses Phenolphthalein (pH 8.2–10).
+        </div>
+      </div>
+      <div class="calc-card" style="margin-bottom:8px;">
+        <div class="calc-title">Why Group Reagents Precipitate (Common Ion Effect)</div>
+        <div style="font-size:11.5px;color:#27272a;line-height:1.55;">
+          • <b>Gr II vs Gr IV:</b> HCl suppresses [S²⁻] via common-ion H⁺ so only low-Ksp sulfides (CuS) precipitate; NH₄OH raises [S²⁻] for ZnS, MnS, NiS, CoS!<br/>
+          • <b>Amphoteric Zn²⁺:</b> Zn(OH)₂ dissolves in excess NaOH → [Zn(OH)₄]²⁻.
+        </div>
+      </div>
+      <div class="calc-card">
+        <div class="calc-title">Organic Functional Group Quick-Check</div>
+        <div style="font-size:11.5px;color:#27272a;line-height:1.55;">
+          • <b>Aldehyde:</b> Tollens (Silver Mirror) / Fehling (Brick-Red Cu₂O↓)<br/>
+          • <b>Phenol:</b> Neutral FeCl₃ (Deep Violet Complex)<br/>
+          • <b>Acetate (CH₃COO⁻):</b> Neutral FeCl₃ (Wine Red) / Ethanol + H₂SO₄ (Fruity Ester)
+        </div>
+      </div>
+    `;
     return;
   }
 

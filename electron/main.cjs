@@ -155,6 +155,16 @@ function createWindow() {
         })()`);
         await wait(450);
         await snap('07_distill_glove');
+        // Capture Pause Menu at non-fullscreen size to verify ZERO button overflow!
+        await mainWindow.webContents.executeJavaScript(`(() => {
+          document.getElementById('btn-enter-lab')?.classList.add('hidden');
+          document.getElementById('btn-resume-lab')?.classList.remove('hidden');
+          document.getElementById('btn-reset-lab')?.classList.remove('hidden');
+          document.getElementById('overlay-screen').classList.add('visible');
+          document.getElementById('hud').classList.add('hidden');
+        })()`);
+        await wait(250);
+        await snap('09_pause_menu');
         console.log('INSPECT_OK:', outDir);
       } catch (err) {
         console.error('INSPECT_ERR:', err);

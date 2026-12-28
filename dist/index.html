@@ -4,8 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Alchemia — 3D Chemistry Laboratory</title>
-    <script type="module" crossorigin src="./assets/index-CRX6pJ6N.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DWZpXv3V.css">
+    <script type="module" crossorigin src="./assets/index-vnpmeill.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-uPZ9LDzR.css">
   </head>
   <body>
     <canvas id="lab-canvas"></canvas>
@@ -68,7 +68,7 @@
             <button id="btn-fullscreen" class="btn-secondary">FULLSCREEN [F11]</button>
           </div>
           <div id="update-banner" class="update-banner">
-            <span id="update-text">Desktop Edition v1.4.0 • Free &amp; Auto-Updating</span>
+            <span id="update-text">Desktop Edition v1.5.0 • Free &amp; Auto-Updating</span>
             <button id="btn-update-action" class="update-btn" type="button">Check Updates</button>
           </div>
         </div>
@@ -95,7 +95,7 @@
       <div class="onboarding-card">
         <div class="ob-head">
           <div>
-            <div class="brand-kicker">FIRST-TIME SETUP • ALCHEMIA DESKTOP v1.4.0</div>
+            <div class="brand-kicker">FIRST-TIME SETUP • ALCHEMIA DESKTOP v1.5.0</div>
             <h2 id="ob-title">Welcome to Your 3D Chemistry Lab</h2>
           </div>
           <button id="btn-ob-skip" class="btn-close-sm">SKIP TOUR</button>
@@ -172,6 +172,7 @@
           <button id="btn-pour-plus" class="chip-btn" title="Increase pour volume (Trackpad)">+</button>
           <div class="chip" id="hud-hood-status">HOOD: OFF</div>
           <div class="chip" id="hud-safety">SAFE: 100%</div>
+          <button id="btn-cursor-hud" class="chip-btn" title="Press U or Alt to unlock/lock cursor for clicking buttons">CURSOR [U]</button>
           <button id="btn-mode-hud" class="chip-btn active" title="Toggle Sandbox vs Real Hazard (overpressure glass shatter)">SANDBOX</button>
           <button id="btn-slowmo-hud" class="chip-btn" title="Press O for 0.25x Slow-Mo Reaction Replay">1×</button>
           <button id="btn-photo-hud" class="chip-btn" title="Press P for Clean Photo Mode Screenshot">PHOTO</button>
@@ -183,6 +184,7 @@
           <button id="btn-notebook-hud" class="chip-btn" title="Press L for Lab Book">BOOK [L]</button>
         </div>
       </div>
+      <button id="cursor-pill" type="button" class="cursor-pill hidden">Cursor Unlocked — Click HUD buttons above, or click here / press [U] to resume walking</button>
 
       <!-- AI SMART GLASSES AR SYSTEM -->
       <div id="ar-visor" class="ar-visor hidden">
@@ -291,7 +293,7 @@
       <div id="reaction-feed" class="reaction-feed"></div>
 
       <div class="bottom-bar">
-        <b>[L]</b> Book &amp; Calc &nbsp;•&nbsp; <b>[V]</b> AI Glasses &nbsp;•&nbsp; <b>[I]</b> Inspect &nbsp;•&nbsp; <b>[M]</b> GPS Map &nbsp;•&nbsp; <b>[K]</b> Mute &nbsp;•&nbsp; <b>[Esc]</b> Pause/Resume
+        <b>[U]</b> Cursor Free/Lock &nbsp;•&nbsp; <b>[F]</b> Pour/Fill H₂O &nbsp;•&nbsp; <b>[L]</b> Book &amp; Notes &nbsp;•&nbsp; <b>[V]</b> AI Glasses &nbsp;•&nbsp; <b>[M]</b> Map &nbsp;•&nbsp; <b>[Esc]</b> Pause
       </div>
     </div>
 
