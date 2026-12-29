@@ -47,39 +47,74 @@ export class LabVfxSystem {
       kind === 'luminol' ||
       kind === 'foamColumn' ||
       kind === 'goldenRain' ||
-      kind === 'coloredFire'
+      kind === 'coloredFire' ||
+      kind === 'gasEffervescence' ||
+      kind === 'precipitateCloud' ||
+      kind === 'smokeCascade' ||
+      kind === 'colorWave' ||
+      kind === 'chemilum' ||
+      kind === 'foamEruption' ||
+      kind === 'crystalGrowth' ||
+      kind === 'metalPlate' ||
+      kind === 'brownRing' ||
+      kind === 'sparkShower' ||
+      kind === 'atomicFlame'
     ) {
-      const duration =
-        kind === 'thermite'
-          ? 5.0
-          : kind === 'volcano'
-          ? 5.2
-          : kind === 'luminol'
-          ? 6.0
-          : kind === 'goldenRain'
-          ? 6.0
-          : kind === 'coloredFire'
-          ? 5.5
-          : kind === 'vaporPlume'
-          ? 4.6
-          : 4.0;
+      const durMap = {
+        thermite: 5.0, volcano: 5.2, luminol: 6.0, goldenRain: 6.0,
+        coloredFire: 5.5, vaporPlume: 4.8, explosion: 4.0, foamColumn: 4.2,
+        gasEffervescence: 4.4, precipitateCloud: 4.6, smokeCascade: 5.6,
+        colorWave: 2.2, chemilum: 6.4, foamEruption: 5.0, crystalGrowth: 6.2,
+        metalPlate: 4.8, brownRing: 5.5, sparkShower: 3.4, atomicFlame: 4.8
+      };
       this.emitters.push({
         kind,
         pos: worldPos.clone(),
         color: colorHex,
         age: 0,
-        duration,
+        duration: durMap[kind] || 4.0,
         accum: 0,
         smokeAccum: 0,
         sparkAccum: 0
       });
       if (kind === 'thermite' || kind === 'explosion') {
-        this._activateLight(worldPos, colorHex, kind === 'thermite' ? 2.8 : 2.4, 2.4);
+        this._activateLight(worldPos, colorHex, kind === 'thermite' ? 2.6 : 2.1, 2.4);
         this.trigger('shockwave', worldPos, colorHex, 1);
-      } else if (kind === 'luminol' || kind === 'coloredFire') {
-        this._activateLight(worldPos, colorHex, 1.8, 4.5);
+      } else if (kind === 'luminol' || kind === 'chemilum') {
+        // Gentle bioluminescent glow (capped to avoid white blowout!)
+        this._activateLight(worldPos, colorHex, 1.35, 5.2);
+      } else if (kind === 'coloredFire' || kind === 'atomicFlame') {
+        this._activateLight(worldPos, colorHex, 1.75, 4.2);
       } else if (kind === 'volcano') {
-        this._activateLight(worldPos, colorHex, 2.2, 3.6);
+        this._activateLight(worldPos, colorHex, 2.0, 3.6);
+      } else if (kind === 'colorWave') {
+        // Crisp horizontal diffusion ring inside liquid volume (never explodes!)
+        const waveMat = new THREE.MeshBasicMaterial({
+          color: colorHex,
+          transparent: true,
+          opacity: 0.68,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const wave = new THREE.Mesh(this.rippleGeo, waveMat);
+        wave.rotation.x = -Math.PI / 2;
+        wave.position.set(worldPos.x, worldPos.y + 0.06, worldPos.z);
+        this.scene.add(wave);
+        this.shockwaves.push({ mesh: wave, age: 0, maxAge: 1.4, maxScale: 3.2 });
+      } else if (kind === 'brownRing') {
+        // Distinct horizontal brown junction ring at the liquid-liquid interface!
+        const bMat = new THREE.MeshBasicMaterial({
+          color: 0x5c2806,
+          transparent: true,
+          opacity: 0.88,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        });
+        const bRing = new THREE.Mesh(new THREE.RingGeometry(0.026, 0.044, 32), bMat);
+        bRing.rotation.x = -Math.PI / 2;
+        bRing.position.set(worldPos.x, worldPos.y + 0.056, worldPos.z);
+        this.scene.add(bRing);
+        this.shockwaves.push({ mesh: bRing, age: 0, maxAge: 12.0, maxScale: 0.06 });
       }
       return;
     }
@@ -346,12 +381,141 @@ export class LabVfxSystem {
           em.accum = 0;
           this.trigger('crystals', em.pos, em.color, 3);
         }
-      } else if (em.kind === 'foamColumn') {
+      } else if (em.kind === 'foamColumn' || em.kind === 'foamEruption') {
+        if (em.accum >= 0.095) {
+          em.accum = 0;
+          this.trigger('foam', em.pos, em.color, 4);
+          if (em.kind === 'foamColumn') this.trigger('smoke', em.pos, 0xf1f5f9, 1);
+        }
+      } else if (em.kind === 'gasEffervescence') {
+        if (em.accum >= 0.085) {
+          em.accum = 0;
+          const isHeavyGas = em.color === 0xb45309 || em.color === 0x92400e || em.color === 0x2dd4bf;
+          for (let k = 0; k < 3; k++) {
+            this.gpu.spawnAlpha({
+              x: em.pos.x + (Math.random() - 0.5) * 0.04,
+              y: em.pos.y + 0.06 + Math.random() * 0.06,
+              z: em.pos.z + (Math.random() - 0.5) * 0.04,
+              vx: (Math.random() - 0.5) * 0.08,
+              vy: isHeavyGas ? -0.02 + Math.random() * 0.09 : 0.16 + Math.random() * 0.24,
+              vz: (Math.random() - 0.5) * 0.08,
+              colorHex: em.color,
+              life: isHeavyGas ? 2.8 + Math.random() * 1.4 : 1.6 + Math.random() * 0.9,
+              size: isHeavyGas ? 0.068 + Math.random() * 0.045 : 0.024 + Math.random() * 0.014,
+              mode: isHeavyGas ? 1 : 5,
+              gravity: isHeavyGas ? 0.08 : -0.14,
+              drag: 0.35
+            });
+          }
+        }
+      } else if (em.kind === 'precipitateCloud') {
+        if (em.accum >= 0.11) {
+          em.accum = 0;
+          for (let k = 0; k < 3; k++) {
+            this.gpu.spawnAlpha({
+              x: em.pos.x + (Math.random() - 0.5) * 0.048,
+              y: em.pos.y + 0.075 + Math.random() * 0.025,
+              z: em.pos.z + (Math.random() - 0.5) * 0.048,
+              vx: (Math.random() - 0.5) * 0.028,
+              vy: -0.028 - Math.random() * 0.025,
+              vz: (Math.random() - 0.5) * 0.028,
+              colorHex: em.color,
+              life: 2.8 + Math.random() * 1.2,
+              size: 0.036 + Math.random() * 0.022,
+              mode: 6,
+              gravity: 0.03,
+              drag: 0.65,
+              floorY: em.pos.y + 0.008
+            });
+          }
+        }
+      } else if (em.kind === 'smokeCascade') {
+        // Dense cold CO2 / NH4Cl fog spills over rim & drapes DOWN across the slate bench!
+        if (em.smokeAccum >= 0.085) {
+          em.smokeAccum = 0;
+          for (let k = 0; k < 3; k++) {
+            const ang = Math.random() * Math.PI * 2;
+            const rSpd = 0.09 + Math.random() * 0.12;
+            this.gpu.spawnAlpha({
+              x: em.pos.x + Math.cos(ang) * 0.045,
+              y: em.pos.y + 0.125,
+              z: em.pos.z + Math.sin(ang) * 0.045,
+              vx: Math.cos(ang) * rSpd,
+              vy: -0.055 + Math.random() * 0.04,
+              vz: Math.sin(ang) * rSpd,
+              colorHex: em.color,
+              life: 3.4 + Math.random() * 1.6,
+              size: 0.082 + Math.random() * 0.05,
+              mode: 1,
+              gravity: 0.14,
+              drag: 0.55,
+              floorY: em.pos.y + 0.022
+            });
+          }
+        }
+      } else if (em.kind === 'chemilum') {
+        // Soft pulsing bioluminescent wave inside the liquid (no blown-out white glare!)
         if (em.accum >= 0.12) {
           em.accum = 0;
-          this.trigger('foam', em.pos, em.color, 3);
+          for (let k = 0; k < 2; k++) {
+            this.gpu.spawnAdditive({
+              x: em.pos.x + (Math.random() - 0.5) * 0.045,
+              y: em.pos.y + 0.03 + Math.random() * 0.075,
+              z: em.pos.z + (Math.random() - 0.5) * 0.045,
+              vx: (Math.random() - 0.5) * 0.025,
+              vy: 0.02 + Math.random() * 0.04,
+              vz: (Math.random() - 0.5) * 0.025,
+              colorHex: em.color,
+              life: 1.8 + Math.random() * 1.1,
+              size: 0.048 + Math.random() * 0.036,
+              mode: 3,
+              gravity: 0,
+              drag: 0.5
+            });
+          }
+        }
+      } else if (em.kind === 'crystalGrowth') {
+        if (em.accum >= 0.12) {
+          em.accum = 0;
+          this.trigger('crystals', em.pos, em.color, 4);
+        }
+      } else if (em.kind === 'metalPlate') {
+        if (em.accum >= 0.14) {
+          em.accum = 0;
+          for (let k = 0; k < 2; k++) {
+            const ang = Math.random() * Math.PI * 2;
+            this.gpu.spawnAdditive({
+              x: em.pos.x + Math.cos(ang) * 0.025,
+              y: em.pos.y + 0.015 + Math.random() * 0.05,
+              z: em.pos.z + Math.sin(ang) * 0.025,
+              vx: (Math.random() - 0.5) * 0.015,
+              vy: 0.012,
+              vz: (Math.random() - 0.5) * 0.015,
+              colorHex: em.color,
+              life: 2.2 + Math.random() * 1.2,
+              size: 0.022 + Math.random() * 0.016,
+              mode: 4,
+              gravity: 0,
+              drag: 0.8
+            });
+          }
+        }
+      } else if (em.kind === 'sparkShower') {
+        if (em.sparkAccum >= 0.055) {
+          em.sparkAccum = 0;
+          this.trigger('sparks', em.pos, em.color, 7);
+        }
+      } else if (em.kind === 'atomicFlame') {
+        if (em.accum >= 0.065) {
+          em.accum = 0;
+          this.trigger('fireball', em.pos, em.color, 3);
+        }
+        if (em.smokeAccum >= 0.28) {
+          em.smokeAccum = 0;
           this.trigger('smoke', em.pos, 0xf1f5f9, 1);
         }
+      } else if (em.kind === 'colorWave' || em.kind === 'brownRing') {
+        // Handled cleanly at spawn via dedicated mesh ring
       }
     }
   }

@@ -364,18 +364,68 @@ export function createVessel(kind, position, labelOverride = null) {
   const liquidMat = new THREE.MeshPhysicalMaterial({
     color: 0xcbe9f7,
     transparent: true,
-    opacity: 0.36,
-    roughness: 0.04,
-    metalness: 0.04,
+    opacity: 0.42,
+    roughness: 0.03,
+    metalness: 0.02,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.03,
-    envMapIntensity: 1.8,
+    clearcoatRoughness: 0.02,
+    reflectivity: 0.92,
+    envMapIntensity: 1.9,
     depthWrite: false
   });
+  // Optical Beer-Lambert absorption depth gradient + crisp backlit rim translucency
+  liquidMat.customProgramCacheKey = () => 'liq_beerlambert_v2';
+  liquidMat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `float _liqF = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.2);
+       outgoingLight = mix(outgoingLight * 0.92, outgoingLight * 1.18 + vec3(0.06, 0.08, 0.1), _liqF * 0.55);
+       diffuseColor.a = clamp(diffuseColor.a + _liqF * 0.24, 0.2, 0.94);
+       #include <opaque_fragment>`
+    );
+  };
   const liquidMesh = new THREE.Mesh(liquidGeo, liquidMat);
   liquidMesh.visible = false;
   liquidMesh.renderOrder = 2;
   root.add(liquidMesh);
+
+  // Glossy top surface disc + concave capillary meniscus collar hugging borosilicate glass wall
+  const surfaceCapMat = new THREE.MeshPhysicalMaterial({
+    color: 0xcbe9f7,
+    transparent: true,
+    opacity: 0.55,
+    roughness: 0.02,
+    metalness: 0.06,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    envMapIntensity: 2.2,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+  const surfaceCap = new THREE.Mesh(
+    new THREE.CircleGeometry(Math.max(0.01, spec.rBottom - 0.003), 26),
+    surfaceCapMat
+  );
+  surfaceCap.rotation.x = -Math.PI / 2;
+  surfaceCap.visible = false;
+  surfaceCap.renderOrder = 3;
+  root.add(surfaceCap);
+
+  const meniscusCollar = new THREE.Mesh(
+    new THREE.TorusGeometry(Math.max(0.009, spec.rBottom - 0.0045), 0.0018, 8, 28),
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0.48,
+      roughness: 0.04,
+      clearcoat: 1.0,
+      depthWrite: false
+    })
+  );
+  meniscusCollar.rotation.x = Math.PI / 2;
+  meniscusCollar.visible = false;
+  meniscusCollar.renderOrder = 3;
+  root.add(meniscusCollar);
 
   // Immiscible upper organic phase layer (appears when organic solvents stratify above dense aqueous layer)
   const upperPhaseMat = new THREE.MeshPhysicalMaterial({
@@ -560,10 +610,20 @@ export function createVessel(kind, position, labelOverride = null) {
         liquidMesh.visible = true;
         liquidMesh.scale.y = Math.max(0.05, ratio);
         liquidMat.color.copy(mixture.displayColor);
-        liquidMat.opacity = Math.max(0.28, mixture.opacity);
-        if (kind === 'beaker250' || kind === 'beaker500' || kind === 'cylinder100') {
-          meniscusRing.visible = true;
-          meniscusRing.position.y = 0.005 + ratio * spec.h * 0.84;
+        liquidMat.opacity = Math.max(0.32, mixture.opacity);
+        const surfY = 0.005 + ratio * spec.h * (kind === 'testtube' ? 0.78 : kind === 'crucible' ? 0.72 : 0.84);
+        if (kind === 'beaker250' || kind === 'beaker500' || kind === 'cylinder100' || kind === 'testtube') {
+          surfaceCap.visible = true;
+          surfaceCap.position.y = surfY;
+          surfaceCapMat.color.copy(mixture.displayColor);
+          surfaceCapMat.opacity = Math.min(0.86, Math.max(0.42, mixture.opacity + 0.14));
+          meniscusCollar.visible = true;
+          meniscusCollar.position.y = surfY + 0.0012;
+          meniscusRing.visible = kind !== 'testtube';
+          meniscusRing.position.y = surfY + 0.0005;
+        } else {
+          surfaceCap.visible = false;
+          meniscusCollar.visible = false;
         }
         const orgVol = (mixture.components.BromineWater || 0) + (mixture.components.Glycerin || 0) + (mixture.components.Acetone || 0);
         const aqVol = (mixture.components.H2O || 0) + (mixture.components.H2SO4 || 0) + (mixture.components.NaCl || 0);
@@ -576,6 +636,8 @@ export function createVessel(kind, position, labelOverride = null) {
         }
       } else {
         liquidMesh.visible = false;
+        surfaceCap.visible = false;
+        meniscusCollar.visible = false;
         upperPhaseMesh.visible = false;
         meniscusRing.visible = false;
       }
@@ -936,10 +998,19 @@ export function createBunsenStation(position) {
   const steel = makeSteelMat();
   const brass = makeSteelMat(0xd4a84f, 0.22);
 
-  const standBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.018, 0.32), castIron);
+  const standBase = new THREE.Mesh(createRoundedBoxGeo(0.24, 0.018, 0.32, 0.018), castIron);
   standBase.position.y = 0.009;
   standBase.castShadow = true;
   root.add(standBase);
+  // 4 rubber leveling feet under cast-iron retort base
+  const footMat = new THREE.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.92 });
+  for (const fx of [-0.095, 0.095]) {
+    for (const fz of [-0.135, 0.135]) {
+      const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.012, 0.005, 10), footMat);
+      foot.position.set(fx, 0.0025, fz);
+      root.add(foot);
+    }
+  }
 
   const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.52, 12), steel);
   rod.position.set(0, 0.26, -0.11);
@@ -982,10 +1053,26 @@ export function createBunsenStation(position) {
   barrel.position.set(0, 0.09, 0.01);
   root.add(barrel);
 
-  // Air-intake collar sleeve + brass gas hose barb + rubber tubing
-  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.0125, 0.024, 12), steel);
+  // Air-intake collar sleeve + dark air vents + brass knurled gas barb + rubber tubing
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.026, 16), steel);
   collar.position.set(0, 0.048, 0.01);
   root.add(collar);
+  const airSlotMat = new THREE.MeshBasicMaterial({ color: 0x050507 });
+  for (let a = 0; a < 2; a++) {
+    const slot = new THREE.Mesh(new THREE.CylinderGeometry(0.0042, 0.0042, 0.028, 8), airSlotMat);
+    slot.rotation.z = Math.PI / 2;
+    slot.rotation.y = a * Math.PI * 0.5;
+    slot.position.set(0, 0.048, 0.01);
+    root.add(slot);
+  }
+  const brassBarb = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0065, 0.022, 12), brass);
+  brassBarb.rotation.z = Math.PI / 2;
+  brassBarb.position.set(-0.036, 0.032, 0.01);
+  root.add(brassBarb);
+  const flameRing = new THREE.Mesh(new THREE.TorusGeometry(0.0102, 0.0018, 8, 18), brass);
+  flameRing.rotation.x = Math.PI / 2;
+  flameRing.position.set(0, 0.148, 0.01);
+  root.add(flameRing);
 
   const hoseCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-0.04, 0.032, 0.01),

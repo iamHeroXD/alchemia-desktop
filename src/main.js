@@ -512,12 +512,33 @@ function renderBook() {
           • <b>Amphoteric Zn²⁺:</b> Zn(OH)₂ dissolves in excess NaOH → [Zn(OH)₄]²⁻.
         </div>
       </div>
-      <div class="calc-card">
+      <div class="calc-card" style="margin-bottom:8px;">
         <div class="calc-title">Organic Functional Group Quick-Check</div>
         <div style="font-size:11.5px;color:#27272a;line-height:1.55;">
           • <b>Aldehyde:</b> Tollens (Silver Mirror) / Fehling (Brick-Red Cu₂O↓)<br/>
           • <b>Phenol:</b> Neutral FeCl₃ (Deep Violet Complex)<br/>
           • <b>Acetate (CH₃COO⁻):</b> Neutral FeCl₃ (Wine Red) / Ethanol + H₂SO₄ (Fruity Ester)
+        </div>
+      </div>
+      <div class="calc-card" style="margin-bottom:8px;">
+        <div class="calc-title">Flame Test Spectral Strip (Quick Recall)</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px;font-size:10.5px;font-weight:700;margin-top:4px;">
+          <span style="background:#f43f5e;color:#fff;padding:2px 6px;border-radius:4px;">Li⁺ Crimson</span>
+          <span style="background:#fbbf24;color:#000;padding:2px 6px;border-radius:4px;">Na⁺ Gold</span>
+          <span style="background:#c084fc;color:#fff;padding:2px 6px;border-radius:4px;">K⁺ Lilac</span>
+          <span style="background:#f97316;color:#fff;padding:2px 6px;border-radius:4px;">Ca²⁺ Brick-Red</span>
+          <span style="background:#ef4444;color:#fff;padding:2px 6px;border-radius:4px;">Sr²⁺ Scarlet</span>
+          <span style="background:#84cc16;color:#000;padding:2px 6px;border-radius:4px;">Ba²⁺ Apple-Green</span>
+          <span style="background:#10b981;color:#fff;padding:2px 6px;border-radius:4px;">Cu²⁺ Emerald</span>
+        </div>
+      </div>
+      <div class="calc-card">
+        <div class="calc-title">High-Yield Solubility &amp; Ksp Traps</div>
+        <div style="font-size:11.5px;color:#27272a;line-height:1.55;">
+          • <b>PbCl₂:</b> White Group I needles, <i>soluble in hot H₂O</i> (unlike AgCl!).<br/>
+          • <b>BaSO₄ vs BaSO₃:</b> BaSO₄ is insoluble in conc. HCl; BaSO₃ dissolves → SO₂↑.<br/>
+          • <b>Ag Halides in NH₃:</b> AgCl (soluble) • AgBr (sparingly) • AgI (insoluble!).<br/>
+          • <b>ZnS:</b> The only <i>white</i> Group IV sulfide (CoS, NiS, FeS are black; MnS buff-pink).
         </div>
       </div>
     `;

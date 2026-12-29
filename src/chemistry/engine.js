@@ -998,8 +998,368 @@ export class ChemicalMixture {
       this.completedReactions.add('cro4_yellow');
       const ion = this.has('PbNO3', 1.5) ? 'PbCrO₄' : 'BaCrO₄';
       this.addPrecipitate(ion === 'PbCrO₄' ? 'Lead Chromate' : 'Barium Chromate', ion, 0xfacc15, 1.8);
+      this.emitVfx('precipitateCloud', 0xfacc15, 16);
       notify(`${ion === 'PbCrO₄' ? 'Pb²⁺' : 'Ba²⁺'} CONFIRMED: Bright Canary Yellow ${ion}↓!`);
     }
+
+    // === 32 NEW +1/+2, JEE, ORGANIC & INORGANIC CURRICULUM REACTIONS ===
+    const addCurriculum = (key, cond, fn) => {
+      if (!this.completedReactions.has(key) && cond) {
+        this.completedReactions.add(key);
+        fn();
+      }
+    };
+    addCurriculum('cu_carbonate', this.has('CuSO4', 1.5) && this.has('Na2CO3', 1.5), () => {
+      this.addPrecipitate('Basic Copper Carbonate', 'Cu₂(OH)₂CO₃', 0x2dd4bf, 1.7);
+      this.bubbleRate = Math.max(this.bubbleRate, 0.35);
+      this.emitVfx('precipitateCloud', 0x2dd4bf, 16);
+      this.emitVfx('gasEffervescence', 0x2dd4bf, 10);
+      this.lastEquation = '2 CuSO₄ + 2 Na₂CO₃ + H₂O → Cu₂(OH)₂CO₃↓ (Malachite) + CO₂↑';
+      notify('Malachite Basic Copper Carbonate↓ (Turquoise) + CO₂↑!');
+    });
+    addCurriculum('fe2_naoh', this.has('FeSO4', 1.5) && this.hasAny(['NaOH', 'KOH'], 1.5), () => {
+      this.addPrecipitate('Iron(II) Hydroxide', 'Fe(OH)₂', 0x4d7c0f, 1.6);
+      this.emitVfx('precipitateCloud', 0x65a30d, 16);
+      this.lastEquation = 'FeSO₄ + 2 NaOH → Fe(OH)₂↓ (Dirty Green) + Na₂SO₄';
+      notify('Fe²⁺ CONFIRMED: Dirty-Green Fe(OH)₂↓ (air-oxidizes to brown Fe(OH)₃)!');
+    });
+    addCurriculum('fe3_naoh', this.has('FeCl3', 1.5) && this.hasAny(['NaOH', 'KOH', 'NH3'], 1.5), () => {
+      this.addPrecipitate('Iron(III) Hydroxide', 'Fe(OH)₃', 0x9a3412, 1.8);
+      this.emitVfx('precipitateCloud', 0xb45309, 18);
+      this.lastEquation = 'FeCl₃ + 3 NaOH → Fe(OH)₃↓ (Reddish-Brown) + 3 NaCl';
+      notify('Fe³⁺ Group III: Reddish-Brown Gelatinous Fe(OH)₃↓!');
+    });
+    addCurriculum('ca_co3_ppt', this.has('CaCl2', 1.5) && this.has('Na2CO3', 1.5), () => {
+      this.addPrecipitate('Calcium Carbonate', 'CaCO₃', 0xf8fafc, 1.7);
+      this.emitVfx('precipitateCloud', 0xf8fafc, 16);
+      this.lastEquation = 'CaCl₂ + Na₂CO₃ → CaCO₃↓ (White Chalk) + 2 NaCl';
+      notify('Ca²⁺ Group V: White Chalky CaCO₃↓ Precipitate!');
+    });
+    addCurriculum('ba_co3_ppt', this.has('BaCl2', 1.5) && this.has('Na2CO3', 1.5), () => {
+      this.addPrecipitate('Barium Carbonate', 'BaCO₃', 0xf1f5f9, 1.8);
+      this.emitVfx('precipitateCloud', 0xe2e8f0, 16);
+      this.lastEquation = 'BaCl₂ + Na₂CO₃ → BaCO₃↓ (White) + 2 NaCl';
+      notify('Ba²⁺ Group V: Dense White BaCO₃↓ (soluble in CH₃COOH)!');
+    });
+    addCurriculum('sr_so4_ppt', this.has('SrCl2', 1.5) && this.hasAny(['H2SO4', 'CuSO4', 'FeSO4', 'ZnSO4'], 1.5), () => {
+      this.addPrecipitate('Strontium Sulfate', 'SrSO₄', 0xf8fafc, 1.6);
+      this.emitVfx('precipitateCloud', 0xf1f5f9, 14);
+      this.lastEquation = 'Sr²⁺ + SO₄²⁻ → SrSO₄↓ (White, Ksp = 3.4×10⁻⁷)';
+      notify('Sr²⁺ Group V: Fine White SrSO₄↓ Precipitate!');
+    });
+    addCurriculum('sr_co3_ppt', this.has('SrCl2', 1.5) && this.has('Na2CO3', 1.5), () => {
+      this.addPrecipitate('Strontium Carbonate', 'SrCO₃', 0xf8fafc, 1.6);
+      this.emitVfx('precipitateCloud', 0xf8fafc, 14);
+      this.lastEquation = 'SrCl₂ + Na₂CO₃ → SrCO₃↓ (White) + 2 NaCl';
+      notify('Sr²⁺ CONFIRMED: White SrCO₃↓ Precipitate!');
+    });
+    addCurriculum('co_oh_blue', this.has('CoCl2', 1.5) && this.hasAny(['NaOH', 'KOH'], 1.5), () => {
+      this.addPrecipitate('Cobalt(II) Hydroxide', 'Co(OH)₂', 0x2563eb, 1.6);
+      this.emitVfx('precipitateCloud', 0x3b82f6, 16);
+      this.lastEquation = 'CoCl₂ + 2 NaOH → Co(OH)₂↓ (Blue → Rose Pink on warm)';
+      notify('Co²⁺: Sky-Blue Basic Cobalt Hydroxide Co(OH)₂↓!');
+    });
+    addCurriculum('co_s_black', this.has('CoCl2', 1.5) && this.has('Na2S', 1.5), () => {
+      this.addPrecipitate('Cobalt Sulfide', 'CoS', 0x0f172a, 1.7);
+      this.emitVfx('precipitateCloud', 0x1e293b, 14);
+      this.lastEquation = 'CoCl₂ + Na₂S → CoS↓ (Black, Group IV) + 2 NaCl';
+      notify('Co²⁺ Group IV: Black CoS↓ Precipitate!');
+    });
+    addCurriculum('ni_s_black', this.has('NiSO4', 1.5) && this.has('Na2S', 1.5), () => {
+      this.addPrecipitate('Nickel Sulfide', 'NiS', 0x09090b, 1.7);
+      this.emitVfx('precipitateCloud', 0x18181b, 14);
+      this.lastEquation = 'NiSO₄ + Na₂S → NiS↓ (Black, Group IV) + Na₂SO₄';
+      notify('Ni²⁺ Group IV: Black NiS↓ Precipitate!');
+    });
+    addCurriculum('zn_s_white', this.has('ZnSO4', 1.5) && this.has('Na2S', 1.5), () => {
+      this.addPrecipitate('Zinc Sulfide', 'ZnS', 0xf8fafc, 1.7);
+      this.emitVfx('precipitateCloud', 0xf8fafc, 16);
+      this.lastEquation = 'ZnSO₄ + Na₂S → ZnS↓ (Dirty White, Group IV) + Na₂SO₄';
+      notify('Zn²⁺ Group IV: Classic White ZnS↓ Precipitate!');
+    });
+    addCurriculum('zn_ferro_white', this.has('ZnSO4', 1.5) && this.has('K4FeCN6', 1.5), () => {
+      this.addPrecipitate('Zinc Ferrocyanide', 'Zn₂[Fe(CN)₆]', 0xe0f2fe, 1.6);
+      this.emitVfx('precipitateCloud', 0xbae6fd, 16);
+      this.lastEquation = '2 Zn²⁺ + [Fe(CN)₆]⁴⁻ → Zn₂[Fe(CN)₆]↓ (Bluish-White)';
+      notify('Zn²⁺ CONFIRMED: Bluish-White Zn₂[Fe(CN)₆]↓!');
+    });
+    addCurriculum('fe_s_black', this.hasAny(['FeSO4', 'FeCl3'], 1.5) && this.has('Na2S', 1.5), () => {
+      this.addPrecipitate('Iron Sulfide', 'FeS', 0x18181b, 1.7);
+      this.emitVfx('precipitateCloud', 0x27272a, 14);
+      this.lastEquation = 'Fe²⁺ + S²⁻ → FeS↓ (Black, soluble in dil. HCl → H₂S↑)';
+      notify('FeS↓ Jet-Black Precipitate formed!');
+    });
+    addCurriculum('ag_s_black', this.has('AgNO3', 1.5) && this.has('Na2S', 1.5), () => {
+      this.addPrecipitate('Silver Sulfide', 'Ag₂S', 0x09090b, 1.8);
+      this.emitVfx('precipitateCloud', 0x18181b, 14);
+      this.lastEquation = '2 AgNO₃ + Na₂S → Ag₂S↓ (Tarnish Black) + 2 NaNO₃';
+      notify('Silver Tarnish: Dense Black Ag₂S↓!');
+    });
+    addCurriculum('ag_oh_brown', this.has('AgNO3', 1.5) && this.hasAny(['NaOH', 'KOH'], 1.5), () => {
+      this.addPrecipitate('Silver(I) Oxide', 'Ag₂O', 0x78350f, 1.6);
+      this.emitVfx('precipitateCloud', 0x92400e, 14);
+      this.lastEquation = '2 AgNO₃ + 2 NaOH → Ag₂O↓ (Brown) + H₂O + 2 NaNO₃';
+      notify('Brown Ag₂O↓ Precipitate (dissolves in NH₄OH → Tollens!)');
+    });
+    addCurriculum('ag_co3_yellow', this.has('AgNO3', 1.5) && this.has('Na2CO3', 1.5), () => {
+      this.addPrecipitate('Silver Carbonate', 'Ag₂CO₃', 0xfef08a, 1.5);
+      this.emitVfx('precipitateCloud', 0xfde047, 14);
+      this.lastEquation = '2 AgNO₃ + Na₂CO₃ → Ag₂CO₃↓ (Pale Yellow) + 2 NaNO₃';
+      notify('Pale Yellow Ag₂CO₃↓ Precipitate!');
+    });
+    addCurriculum('pb_co3_white', this.has('PbNO3', 1.5) && this.has('Na2CO3', 1.5), () => {
+      this.addPrecipitate('Lead Carbonate', 'PbCO₃', 0xf8fafc, 1.8);
+      this.emitVfx('precipitateCloud', 0xf1f5f9, 16);
+      this.lastEquation = 'Pb(NO₃)₂ + Na₂CO₃ → PbCO₃↓ (White Lead) + 2 NaNO₃';
+      notify('White Lead Carbonate (PbCO₃↓) precipitated!');
+    });
+    addCurriculum('pb_so4_white', this.has('PbNO3', 1.5) && this.hasAny(['H2SO4', 'CuSO4', 'ZnSO4'], 1.5), () => {
+      this.addPrecipitate('Lead(II) Sulfate', 'PbSO₄', 0xf8fafc, 1.9);
+      this.emitVfx('precipitateCloud', 0xffffff, 16);
+      this.lastEquation = 'Pb²⁺ + SO₄²⁻ → PbSO₄↓ (Dense White, Lead-Acid Battery)';
+      notify('Pb²⁺ CONFIRMED: Dense White PbSO₄↓!');
+    });
+    addCurriculum('pb_cl2_white', this.has('PbNO3', 1.5) && this.hasAny(['HCl', 'NaCl'], 1.5), () => {
+      this.addPrecipitate('Lead(II) Chloride', 'PbCl₂', 0xf8fafc, 1.7);
+      this.emitVfx('crystalGrowth', 0xf8fafc, 14);
+      this.lastEquation = 'Pb²⁺ + 2 Cl⁻ → PbCl₂↓ (White, Group I — sol. in hot H₂O)';
+      notify('Group I Pb²⁺: White PbCl₂↓ Needle Crystals!');
+    });
+    addCurriculum('ca_oxalate_white', this.has('CaCl2', 1.5) && this.has('H2C2O4', 1.5), () => {
+      this.addPrecipitate('Calcium Oxalate', 'CaC₂O₄', 0xf8fafc, 1.6);
+      this.emitVfx('crystalGrowth', 0xe2e8f0, 14);
+      this.lastEquation = 'Ca²⁺ + C₂O₄²⁻ → CaC₂O₄↓ (White, confirmatory Ca²⁺ test!)';
+      notify('Ca²⁺ CONFIRMED: White Calcium Oxalate CaC₂O₄↓!');
+    });
+    addCurriculum('cu_ki_iodometry', this.hasAny(['CuSO4', 'CuCl2'], 1.5) && this.has('KI', 1.5), () => {
+      this.addPrecipitate('Copper(I) Iodide', 'CuI', 0xf5f5f4, 1.6);
+      this.components.Iodine = (this.components.Iodine || 0) + 6;
+      this.emitVfx('colorWave', 0x92400e, 14);
+      this.lastEquation = '2 Cu²⁺ + 4 I⁻ → 2 CuI↓ (White) + I₂ (Brown Solution)';
+      notify('Iodometry: White CuI↓ + Liberated Brown I₂!');
+    });
+    addCurriculum('fe3_ki_redox', this.has('FeCl3', 1.5) && this.has('KI', 1.5), () => {
+      this.components.Iodine = (this.components.Iodine || 0) + 8;
+      this.emitVfx('colorWave', 0x78350f, 14);
+      this.lastEquation = '2 Fe³⁺ + 2 I⁻ → 2 Fe²⁺ + I₂ (Brown — Redox!)';
+      notify('Redox: Fe³⁺ oxidizes I⁻ → Brown I₂ (turns blue w/ Starch)!');
+    });
+    addCurriculum('iodine_thiosulfate', this.has('Iodine', 1.5) && this.has('Na2S2O3', 1.5), () => {
+      this.consume('Iodine', Math.min(this.components.Iodine || 0, 14));
+      this.emitVfx('colorWave', 0xe0f2fe, 14);
+      this.lastEquation = 'I₂ (Brown) + 2 S₂O₃²⁻ → 2 I⁻ (Colorless) + S₄O₆²⁻';
+      notify('Iodometric Titration: Thiosulfate bleached brown I₂ colorless!');
+    });
+    addCurriculum('bromine_thiosulfate', this.has('BromineWater', 1.5) && this.has('Na2S2O3', 1.5), () => {
+      this.consume('BromineWater', Math.min(this.components.BromineWater || 0, 12));
+      this.emitVfx('colorWave', 0xf0f9ff, 12);
+      this.lastEquation = 'Br₂ + S₂O₃²⁻ → 2 Br⁻ (Colorless) + SO₄²⁻';
+      notify('Bromine Water decolorized by Sodium Thiosulfate!');
+    });
+    addCurriculum('so3_dichromate', this.has('Na2SO3', 1.5) && this.has('K2Cr2O7', 1.5) && this.hasAny(['H2SO4', 'HCl'], 1), () => {
+      this.flashTimer = 2.6; this.flashColor = 0x16a34a;
+      this.emitVfx('colorWave', 0x16a34a, 16);
+      this.lastEquation = 'Cr₂O₇²⁻ (Orange) + 3 SO₃²⁻ + 8 H⁺ → 2 Cr³⁺ (Green) + 3 SO₄²⁻ + 4 H₂O';
+      notify('SO₃²⁻ CONFIRMED: Orange Dichromate turned Emerald Green Cr³⁺!');
+    });
+    addCurriculum('eth_dichromate_breath', this.has('Ethanol', 2) && this.has('K2Cr2O7', 1.5) && this.has('H2SO4', 1.5), () => {
+      this.temperature = Math.min(95, this.temperature + 14);
+      this.flashTimer = 2.8; this.flashColor = 0x059669;
+      this.emitVfx('colorWave', 0x10b981, 16);
+      this.lastEquation = '3 C₂H₅OH + 2 Cr₂O₇²⁻ + 16 H⁺ → 3 CH₃COOH + 4 Cr³⁺ (Green)';
+      notify('Breathalyzer Chemistry: Ethanol turns orange Cr₂O₇²⁻ Green!');
+    });
+    addCurriculum('so3_ba_ppt', this.has('Na2SO3', 1.5) && this.has('BaCl2', 1.5), () => {
+      this.addPrecipitate('Barium Sulfite', 'BaSO₃', 0xf8fafc, 1.5);
+      this.emitVfx('precipitateCloud', 0xf1f5f9, 14);
+      this.lastEquation = 'Ba²⁺ + SO₃²⁻ → BaSO₃↓ (White, dissolves in dil. HCl!)';
+      notify('SO₃²⁻ Test: White BaSO₃↓ (distinguishes from acid-insoluble BaSO₄)!');
+    });
+    addCurriculum('na2s2o3_acid_clock', this.has('Na2S2O3', 2) && this.hasAny(['HCl', 'H2SO4'], 1.5), () => {
+      this.addPrecipitate('Colloidal Sulfur', 'S(s)', 0xfef08a, 1.4);
+      this.bubbleRate = Math.max(this.bubbleRate, 0.35);
+      this.emitVfx('precipitateCloud', 0xfde047, 16);
+      this.lastEquation = 'S₂O₃²⁻ + 2 H⁺ → S↓ (Milky Yellow) + SO₂↑ + H₂O';
+      notify('Disappearing Cross Kinetics: Colloidal Sulfur S↓ clouds vessel!');
+    });
+    addCurriculum('fe3_oxalate_yellow', this.has('FeCl3', 1.5) && this.has('H2C2O4', 2) && !this.has('KSCN', 0.5), () => {
+      this.flashTimer = 2.0; this.flashColor = 0xa3e635;
+      this.emitVfx('colorWave', 0x84cc16, 12);
+      this.lastEquation = 'Fe³⁺ + 3 C₂O₄²⁻ → [Fe(C₂O₄)₃]³⁻ (Chartreuse-Green Complex)';
+      notify('Ferrioxalate Complex [Fe(C₂O₄)₃]³⁻ formed (light-sensitive blueprint ink)!');
+    });
+    addCurriculum('nh4oh_hcl_white_fume', this.has('NH3', 1.5) && this.has('HCl', 1.5), () => {
+      this.fumeRate = 1.0; this.fumeColor = 0xf8fafc;
+      this.emitVfx('smokeCascade', 0xf8fafc, 24);
+      this.lastEquation = 'NH₃(g) + HCl(g) → NH₄Cl(s) (Dense White Aerosol)';
+      notify('Classic Ammonium Chloride White Smoke Ring NH₄Cl(s)!');
+    });
+    addCurriculum('hno3_cu_brown_gas', this.has('HNO3', 2) && (this.solidGrams.CuTurnings || 0) > 0.1, () => {
+      this.temperature = Math.min(95, this.temperature + 18);
+      this.bubbleRate = 0.85; this.fumeRate = 0.9; this.fumeColor = 0x92400e;
+      this.emitVfx('gasEffervescence', 0xb45309, 22);
+      this.lastEquation = 'Cu + 4 HNO₃ → Cu(NO₃)₂(Blue-Green) + 2 NO₂↑(Brown) + 2 H₂O';
+      notify('Toxic Brown NO₂↑ Fumes from Cu + conc. HNO₃! Run in Fume Hood!', 'warn');
+    });
+    addCurriculum('ca_h2o_fizz', (this.solidGrams.CaMetal || 0) > 0.1 && this.has('H2O', 2), () => {
+      this.temperature = Math.min(82, this.temperature + 16);
+      this.bubbleRate = 0.9;
+      this.addPrecipitate('Calcium Hydroxide', 'Ca(OH)₂', 0xf8fafc, 1.5);
+      this.emitVfx('gasEffervescence', 0xe0f2fe, 22);
+      this.lastEquation = 'Ca(s) + 2 H₂O → Ca(OH)₂↓ (Milky) + H₂(g)↑';
+      notify('Calcium + Water: Brisk H₂↑ Bubbles & Milky Ca(OH)₂↓!');
+    });
+    addCurriculum('li_h2o_crimson', (this.solidGrams.LiMetal || 0) > 0.1 && this.has('H2O', 2), () => {
+      this.temperature = Math.min(88, this.temperature + 22);
+      this.bubbleRate = 0.95;
+      this.flashTimer = 2.6; this.flashColor = 0xf43f5e;
+      this.emitVfx('gasEffervescence', 0xfda4af, 22);
+      this.emitVfx('atomicFlame', 0xf43f5e, 14);
+      this.lastEquation = '2 Li(s) + 2 H₂O → 2 LiOH + H₂↑ + Crimson Emission';
+      notify('Lithium + Water: Vigorous H₂↑ & Crimson Flame Glow!');
+    });
+
+    // === 22 NEW ENJOYABLE, SPECTACULAR & VISUAL SHOWCASE REACTIONS ===
+    addCurriculum('golden_shower_pb_i', this.has('PbNO3', 2) && this.has('KI', 2), () => {
+      this.addPrecipitate('Lead(II) Iodide Hexagonal Plates', 'PbI₂', 0xfacc15, 2.2);
+      this.emitVfx('crystalGrowth', 0xfde047, 26);
+      this.lastEquation = 'Pb(NO₃)₂ + 2 KI → PbI₂↓ (Shimmering Golden Rain!)';
+      notify('✨ GOLDEN RAIN: Shimmering Hexagonal PbI₂ Crystals!', 'rxn', 'golden_rain');
+    });
+    addCurriculum('silver_christmas_tree', this.has('AgNO3', 2) && (this.solidGrams.CuTurnings || 0) > 0.1, () => {
+      this.silverMirror = Math.max(this.silverMirror, 0.55);
+      this.emitVfx('metalPlate', 0xe2e8f0, 22);
+      this.emitVfx('colorWave', 0x0284c7, 12);
+      this.lastEquation = 'Cu(s) + 2 AgNO₃ → Cu(NO₃)₂(Blue) + 2 Ag(s)↓ (Dendrites)';
+      notify('✨ SILVER TREE: Metallic Ag Crystals plating onto Copper!', 'rxn');
+    });
+    addCurriculum('copper_garden_zn', this.has('CuSO4', 2) && (this.solidGrams.ZnGranules || 0) > 0.1, () => {
+      this.addPrecipitate('Spongy Copper Metal', 'Cu(s)', 0xc2410c, 1.8);
+      this.temperature = Math.min(82, this.temperature + 12);
+      this.emitVfx('metalPlate', 0xd97745, 20);
+      this.lastEquation = 'Zn(s) + CuSO₄(Blue) → ZnSO₄(Clear) + Cu(s)↓ (Red-Brown)';
+      notify('✨ DISPLACEMENT GARDEN: Copper plating on Zinc granules!', 'rxn');
+    });
+    addCurriculum('rainbow_ph_acid', this.has('UniversalInd', 0.4) && this.hasAny(['HCl', 'H2SO4', 'CH3COOH'], 1.5), () => {
+      this.emitVfx('colorWave', 0xef4444, 18);
+      this.lastEquation = 'H⁺ + Universal Indicator → Crimson-Red (pH < 3)';
+      notify('🌈 RAINBOW pH: Shifted to Vivid Acid Crimson!', 'rxn');
+    });
+    addCurriculum('rainbow_ph_base', this.has('UniversalInd', 0.4) && this.hasAny(['NaOH', 'KOH', 'NH3'], 1.5), () => {
+      this.emitVfx('colorWave', 0x3b82f6, 18);
+      this.lastEquation = 'OH⁻ + Universal Indicator → Deep Indigo-Blue (pH > 11)';
+      notify('🌈 RAINBOW pH: Shifted to Deep Alkaline Indigo!', 'rxn');
+    });
+    addCurriculum('crimson_sr_flame_mix', this.has('SrCl2', 1.5) && this.has('Ethanol', 2), () => {
+      this.flashTimer = 3.2; this.flashColor = 0xef4444;
+      this.emitVfx('atomicFlame', 0xef4444, 18);
+      this.lastEquation = 'Sr²⁺ (650–680 nm) → Brilliant Crimson Fire';
+      notify('🔥 CRIMSON FIRE PREP: Heat for Scarlet Strontium Emission!', 'rxn');
+    });
+    addCurriculum('emerald_cu_flame_mix', this.hasAny(['CuCl2', 'CuSO4'], 1.5) && this.has('Ethanol', 2), () => {
+      this.flashTimer = 3.2; this.flashColor = 0x10b981;
+      this.emitVfx('atomicFlame', 0x10b981, 18);
+      this.lastEquation = 'Cu²⁺ (510–530 nm) → Emerald-Green Fire';
+      notify('🔥 EMERALD FIRE PREP: Heat for Vivid Green Copper Flame!', 'rxn');
+    });
+    addCurriculum('lilac_k_flame_mix', this.hasAny(['KI', 'KBr', 'KClO3'], 1.5) && this.has('Ethanol', 2), () => {
+      this.flashTimer = 3.2; this.flashColor = 0xc084fc;
+      this.emitVfx('atomicFlame', 0xc084fc, 18);
+      this.lastEquation = 'K⁺ (766 nm / 404 nm) → Royal Violet-Lilac Fire';
+      notify('🔥 LILAC FIRE PREP: Heat for Potassium Violet Emission!', 'rxn');
+    });
+    addCurriculum('golden_na_flame_mix', this.has('NaCl', 1.5) && this.has('Ethanol', 2), () => {
+      this.flashTimer = 3.2; this.flashColor = 0xfbbf24;
+      this.emitVfx('atomicFlame', 0xfbbf24, 18);
+      this.lastEquation = 'Na⁺ D-line (589 nm) → Intense Golden-Yellow Fire';
+      notify('🔥 GOLDEN FIRE PREP: Classic Sodium D-Line Emission!', 'rxn');
+    });
+    addCurriculum('apple_green_ba_mix', this.has('BaCl2', 1.5) && this.has('Ethanol', 2), () => {
+      this.flashTimer = 3.2; this.flashColor = 0x84cc16;
+      this.emitVfx('atomicFlame', 0x84cc16, 18);
+      this.lastEquation = 'Ba²⁺ (524 nm) → Apple-Green Pyrotechnic Flame';
+      notify('🔥 APPLE-GREEN FIRE PREP: Barium Pyrotechnic Emission!', 'rxn');
+    });
+    addCurriculum('magic_purple_blood_fade', this.has('KMnO4', 1.5) && this.has('Na2SO3', 1.5), () => {
+      this.consume('KMnO4', Math.min(this.components.KMnO4 || 0, 12));
+      this.emitVfx('colorWave', 0xf8fafc, 16);
+      this.lastEquation = 'MnO₄⁻ (Purple) → Mn²⁺ (Crystal Clear Magic Trick)';
+      notify('✨ WATER-INTO-WINE REVERSE: Purple KMnO₄ vanished crystal clear!', 'rxn');
+    });
+    addCurriculum('cobalt_mood_ring', this.has('CoCl2', 1.5) && this.has('H2O', 3) && this.has('HCl', 1.5), () => {
+      this.emitVfx('colorWave', 0x2563eb, 16);
+      this.lastEquation = '[Co(H₂O)₆]²⁺ (Pink) ⇌ [CoCl₄]²⁻ (Electric Blue)';
+      notify('✨ LIQUID MOOD RING: Co(II) switched Pink ↔ Electric Blue!', 'rxn');
+    });
+    addCurriculum('carbon_dehydration_snake', (this.solidGrams.Sucrose || 0) > 0.2 && this.has('H2SO4', 3), () => {
+      this.temperature = Math.min(98, this.temperature + 42);
+      this.foamLevel = Math.max(this.foamLevel, 0.95);
+      this.fumeRate = 0.85; this.fumeColor = 0xd4d4d8;
+      this.addPrecipitate('Porous Carbon Tower', 'C(s)', 0x09090b, 3.0);
+      this.emitVfx('foamEruption', 0x18181b, 20);
+      this.emitVfx('smokeCascade', 0xe2e8f0, 14);
+      this.lastEquation = 'C₁₂H₂₂O₁₁ —[conc. H₂SO₄]→ 12 C(s)↑ + 11 H₂O(g)↑';
+      notify('🐍 BLACK CARBON SERPENT: Expanding Carbon Tower rising!', 'rxn', 'carbon_snake');
+    });
+    addCurriculum('luminol_electric_glow', this.has('Luminol', 1.5) && this.has('H2O2', 1.5) && this.hasAny(['FeCl3', 'K4FeCN6', 'CuSO4'], 0.8), () => {
+      this.flashTimer = 6.5; this.flashColor = 0x38bdf8;
+      this.emitVfx('chemilum', 0x38bdf8, 28);
+      this.lastEquation = 'Luminol + H₂O₂ —[Fe³⁺/Cu²⁺]→ 3-APA* + hν (425 nm Blue Glow)';
+      notify('✨ FORENSIC LUMINOL: Cold Electric-Blue Chemiluminescence!', 'rxn', 'luminol_glow');
+    });
+    addCurriculum('dry_ice_cascade_demo', this.has('NaHCO3', 1.5) && this.has('CH3COOH', 1.5) && this.has('H2O', 2), () => {
+      this.temperature = Math.max(10, this.temperature - 6.5);
+      this.bubbleRate = 0.92;
+      this.emitVfx('gasEffervescence', 0xf8fafc, 22);
+      this.emitVfx('smokeCascade', 0xe2e8f0, 16);
+      this.lastEquation = 'NaHCO₃ + CH₃COOH → CH₃COONa + H₂O + CO₂↑ (ΔH > 0 Cool!)';
+      notify('❄️ ENDOTHERMIC FIZZ: Vessel cooled ΔT ≈ −6.5 °C with CO₂ cascade!', 'rxn');
+    });
+    addCurriculum('ferro_blood_vanish', this.has('FeCl3', 1) && this.has('KSCN', 1) && this.has('H2C2O4', 1.5), () => {
+      this.emitVfx('colorWave', 0xfef3c7, 16);
+      this.lastEquation = '[Fe(SCN)]²⁺ (Blood Red) + 3 C₂O₄²⁻ → [Fe(C₂O₄)₃]³⁻ (Colorless)';
+      notify('✨ VANISHING BLOOD: Oxalate erased Blood-Red Fe(SCN)²⁺!', 'rxn');
+    });
+    addCurriculum('purple_iodine_vapor_burst', (this.solidGrams.AlPowder || 0) > 0.1 && (this.solidGrams.IodineSolid || 0) > 0.1 && this.has('H2O', 0.5), () => {
+      this.temperature = Math.min(98, this.temperature + 45);
+      this.fumeRate = 1.0; this.fumeColor = 0x7e22ce;
+      this.flashTimer = 4.2; this.flashColor = 0xa855f7;
+      this.emitVfx('vaporPlume', 0x9333ea, 24);
+      this.emitVfx('sparkShower', 0xe879f9, 18);
+      this.lastEquation = '2 Al + 3 I₂ —[H₂O cat.]→ 2 AlI₃ + Violet I₂(g) Plume!';
+      notify('💜 AL + I₂ VIOLET ERUPTION: Instant Purple Iodine Sublimation!', 'rxn', 'purple_vapor');
+    });
+    addCurriculum('chameleon_sugar_magic', this.has('KMnO4', 1.5) && this.has('NaOH', 1.5) && this.has('Glucose', 1.5), () => {
+      this.chameleonTimer = 14.0;
+      this.emitVfx('colorWave', 0x9333ea, 16);
+      this.lastEquation = 'MnO₄⁻ (Violet) → MnO₄²⁻ (Green) → MnO₂ (Gold-Brown)';
+      notify('🦎 CHEMICAL CHAMELEON: Cycling Violet → Blue → Green → Gold!', 'rxn');
+    });
+    addCurriculum('violet_phenol_ink', this.has('Phenol', 1.5) && this.has('FeCl3', 1.5), () => {
+      this.emitVfx('colorWave', 0x6d28d9, 16);
+      this.lastEquation = '6 C₆H₅OH + FeCl₃ → [Fe(OC₆H₅)₆]³⁻ (Royal Violet Ink)';
+      notify('💜 INVISIBLE INK REVEAL: Deep Violet Phenol–Fe(III) Complex!', 'rxn');
+    });
+    addCurriculum('blue_chromium_butterfly', this.has('K2Cr2O7', 1.5) && this.has('H2SO4', 1) && this.has('H2O2', 1.5), () => {
+      this.flashTimer = 3.8; this.flashColor = 0x1d4ed8;
+      this.bubbleRate = 0.72;
+      this.emitVfx('chemilum', 0x2563eb, 20);
+      this.lastEquation = 'Cr₂O₇²⁻ + 4 H₂O₂ + 2 H⁺ → 2 CrO₅ (Electric Blue) + 5 H₂O';
+      notify('🦋 CHROMIUM BUTTERFLY: Vivid Electric-Blue CrO₅ Peroxide!', 'rxn');
+    });
+    addCurriculum('sparkling_mg_acid', (this.solidGrams.MgRibbon || 0) > 0.1 && this.hasAny(['HCl', 'H2SO4'], 1.5), () => {
+      this.temperature = Math.min(92, this.temperature + 28);
+      this.bubbleRate = 1.0;
+      this.emitVfx('gasEffervescence', 0xffffff, 26);
+      this.emitVfx('sparkShower', 0xfef9c3, 10);
+      this.lastEquation = 'Mg(s) + 2 H⁺ → Mg²⁺ + H₂(g)↑ + Heat (Fast!)';
+      notify('⚡ MAGNESIUM TURBO-FIZZ: Roaring H₂ Gas Evolution!', 'rxn');
+    });
+    addCurriculum('brown_ring_nitrate_show', this.has('FeSO4', 1.5) && this.has('H2SO4', 1.5) && this.hasAny(['PbNO3', 'AgNO3', 'HNO3'], 1.0), () => {
+      this.emitVfx('brownRing', 0x78350f, 18);
+      this.lastEquation = '[Fe(H₂O)₆]²⁺ + NO → [Fe(H₂O)₅(NO)]²⁺ (Brown Ring Interface)';
+      notify('💍 BROWN RING INTERFACE: Classic NO₃⁻ Junction Ring formed!', 'rxn', 'brown_ring');
+    });
 
     // 27. Elephant Toothpaste: H2O2 + KI or MnO2
     if (this.has('H2O2', 4) && (this.has('KI', 1) || (this.solidGrams.MnO2 || 0) > 0.1)) {
