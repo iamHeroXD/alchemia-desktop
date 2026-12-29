@@ -74,16 +74,21 @@ function createWindow() {
           const img = await mainWindow.webContents.capturePage();
           fs.writeFileSync(path.join(outDir, `${name}.png`), img.toPNG());
         };
-        await wait(1200);
+        await wait(2400);
         await snap('01_start_ui');
 
-        // Enter camera view (hide overlay) and position camera to inspect every zone
+        // Enter camera view (hide overlay) and wait cleanly for fadeout before capturing scenes!
         await mainWindow.webContents.executeJavaScript(`
           document.getElementById('onboarding-modal')?.classList.add('hidden');
-          document.getElementById('overlay-screen').classList.remove('visible');
+          const ov = document.getElementById('overlay-screen');
+          ov.classList.remove('visible');
+          ov.style.transition = 'none';
+          ov.style.opacity = '0';
           document.getElementById('hud').classList.remove('hidden');
           window.__alchemia.player.isLocked = true;
+          window.__alchemia.player.hasEntered = true;
         `);
+        await wait(450);
         const shots = [
           ['02_central_island', -0.4, 1.38, 1.75, 0.0, -0.32],
           ['03_analytical_bench', -3.6, 1.35, -8.1, 0.0, -0.28],
@@ -98,7 +103,9 @@ function createWindow() {
             p.pitch = p.targetPitch = ${pitch};
             p.camera.rotation.y = ${yaw};
             p.camera.rotation.x = ${pitch};
+            p.updateZoneLabel();
           })()`);
+          await wait(350);
           await snap(name);
         }
 

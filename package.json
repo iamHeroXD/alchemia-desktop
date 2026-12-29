@@ -1,6 +1,6 @@
 {
   "name": "alchemia",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "type": "module",
   "description": "Alchemia — Hyper-Realistic 3D Chemistry Laboratory Simulator",
   "main": "electron/main.cjs",

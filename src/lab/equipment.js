@@ -1109,8 +1109,8 @@ export function createBunsenStation(position) {
 
   addContactShadow(root, 0.18, 0.22, 0.65);
 
-  const flameLight = new THREE.PointLight(0x38bdf8, 0, 2.2);
-  flameLight.position.set(0, 0.21, 0.01);
+  const flameLight = new THREE.PointLight(0x93c5fd, 0, 1.25, 2.2);
+  flameLight.position.set(0, 0.22, 0.01);
   root.add(flameLight);
 
   const slot = {
@@ -1146,7 +1146,7 @@ export function createBunsenStation(position) {
       station.isLit = !station.isLit;
       rayFlame.mesh.visible = station.isLit;
       flameGlow.visible = station.isLit;
-      flameLight.intensity = station.isLit ? 1.55 : 0;
+      flameLight.intensity = station.isLit ? 0.45 : 0;
       knob.rotation.x += Math.PI / 2;
       if (station.isLit) {
         labAudio.playIgnite();
@@ -1947,18 +1947,48 @@ export function createCentrifuge(position) {
 
   const lidPivot = new THREE.Group();
   lidPivot.position.set(0, 0.175, -0.14);
-  // Tall contoured clear polycarbonate bell dome so loaded vessels/tubes fit cleanly inside!
+  // Crisp low-profile beveled centrifuge rotor safety cover + rubber gasket seal + latch
   const domePts = [
-    new THREE.Vector2(0.142, 0),
-    new THREE.Vector2(0.142, 0.08),
-    new THREE.Vector2(0.11, 0.145),
-    new THREE.Vector2(0.03, 0.165),
-    new THREE.Vector2(0.001, 0.168)
+    new THREE.Vector2(0.146, 0),
+    new THREE.Vector2(0.146, 0.028),
+    new THREE.Vector2(0.125, 0.056),
+    new THREE.Vector2(0.068, 0.068),
+    new THREE.Vector2(0.001, 0.07)
   ];
-  const lid = new THREE.Mesh(new THREE.LatheGeometry(domePts, 24), getBoroMat());
+  const lid = new THREE.Mesh(
+    new THREE.LatheGeometry(domePts, 28),
+    new THREE.MeshPhysicalMaterial({
+      color: 0x334155,
+      transparent: true,
+      opacity: 0.72,
+      roughness: 0.18,
+      metalness: 0.25,
+      clearcoat: 0.85,
+      side: THREE.DoubleSide
+    })
+  );
   lid.position.set(0, 0, 0.14);
   lidPivot.add(lid);
-  lidPivot.rotation.x = -Math.PI * 0.48;
+  const lidGasket = new THREE.Mesh(
+    new THREE.TorusGeometry(0.144, 0.005, 8, 28),
+    new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.85 })
+  );
+  lidGasket.rotation.x = Math.PI / 2;
+  lidGasket.position.set(0, 0.002, 0.14);
+  lidPivot.add(lidGasket);
+  const hinge = new THREE.Mesh(
+    createRoundedBoxGeo(0.058, 0.022, 0.026, 0.004),
+    makeSteelMat(0x475569, 0.35)
+  );
+  hinge.position.set(0, 0, 0);
+  lidPivot.add(hinge);
+  const latch = new THREE.Mesh(
+    createRoundedBoxGeo(0.044, 0.016, 0.02, 0.003),
+    new THREE.MeshStandardMaterial({ color: 0xd4d4d8, roughness: 0.28, metalness: 0.85 })
+  );
+  latch.position.set(0, 0.012, 0.285);
+  lidPivot.add(latch);
+  lidPivot.rotation.x = -Math.PI * 0.44;
   root.add(lidPivot);
 
   const slot = {

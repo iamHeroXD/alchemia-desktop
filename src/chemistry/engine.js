@@ -1404,6 +1404,15 @@ export class ChemicalMixture {
     else if (netH < -1e-6) this.pH = Math.min(13.9, Math.max(7.1, 14 + Math.log10(-netH)));
     else this.pH = 7.0;
 
+    // Henderson-Hasselbalch Weak-Acid/Base Buffer plateau (CH3COOH/NaOH pKa=4.76, NH3/HCl pKb=4.75)
+    if ((this.components.CH3COOH || 0) > 1 && (this.components.NaOH || 0) > 0.5 && (this.components.HCl || 0) < 0.2) {
+      const ratio = Math.max(0.08, Math.min(12, this.components.NaOH / Math.max(0.5, this.components.CH3COOH)));
+      this.pH = Math.max(3.6, Math.min(6.0, 4.76 + Math.log10(ratio)));
+    } else if ((this.components.NH3 || 0) > 1 && (this.components.HCl || 0) > 0.5 && (this.components.NaOH || 0) < 0.2) {
+      const ratio = Math.max(0.08, Math.min(12, this.components.NH3 / Math.max(0.5, this.components.HCl)));
+      this.pH = Math.max(8.0, Math.min(10.5, 9.25 + Math.log10(ratio)));
+    }
+
     const blended = new THREE.Color(0, 0, 0);
     let weightSum = 0;
     let opacityAccum = 0;
@@ -1691,7 +1700,9 @@ export class ChemicalMixture {
           this.emitVfx('crystals', 0xfacc15, 8);
         }
       } else {
-        this.temperature += (this.ambientTemp - this.temperature) * 0.08 * dt;
+        // Volume-aware Newton's Law of Cooling (large flasks retain heat longer than small tubes!)
+        const coolK = 0.085 * Math.min(2.2, Math.max(0.42, 75 / Math.max(18, heatMass)));
+        this.temperature += (this.ambientTemp - this.temperature) * coolK * dt;
       }
 
       if (this.totalVolumeMl > 1 && this.temperature >= 96.0) {
@@ -1726,6 +1737,19 @@ export class ChemicalMixture {
     }
   }
 
+  getConductivityMs() {
+    const vol = Math.max(1, this.totalVolumeMl);
+    let ionicSum = 0.05; // pure DI water ~0.05 mS/cm baseline
+    for (const [id, v] of Object.entries(this.components)) {
+      const r = REAGENTS[id];
+      if (!r || id === 'H2O' || r.state === 'solid') continue;
+      const conc = (r.molarity || 0) * (v / vol);
+      const factor = r.kind === 'acid' ? 350 : r.kind === 'base' ? 210 : r.kind === 'salt' ? 125 : 8;
+      ionicSum += conc * factor;
+    }
+    return Math.min(999, ionicSum);
+  }
+
   getSummaryLines() {
     const vol = this.totalVolumeMl;
     const hasSolids = Object.values(this.solidGrams).some((g) => g > 0.05);
@@ -1752,7 +1776,7 @@ export class ChemicalMixture {
 
     const lines = [
       `${vol.toFixed(1)}/${this.capacityMl} mL • pH ${this.pH.toFixed(2)} • ${this.temperature.toFixed(1)} °C`,
-      `Mass: ${this.totalMassGrams.toFixed(2)} g`
+      `Mass: ${this.totalMassGrams.toFixed(2)} g • σ ${this.getConductivityMs().toFixed(1)} mS/cm`
     ];
     if (parts.length > 0) lines.push(parts.slice(0, 4).join(' + '));
     return lines;

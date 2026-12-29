@@ -497,6 +497,14 @@ function renderBook() {
       <rect x="10" y="286" width="360" height="34" rx="6" fill="#450a0a"/><text x="190" y="307" fill="#fca5a5" text-anchor="middle" font-weight="bold">Conc. H₂SO₄: Cl⁻ (AgCl) • Br⁻ (AgBr) • I⁻ (AgI) • NO₃⁻ (Brown Ring)</text>
     </svg>`;
     rightEl.innerHTML = `
+      <div class="calc-card" style="margin-bottom:8px;background:#09090b;color:#f8fafc;border-color:#27272a;">
+        <div class="calc-title" style="color:#fff;">Exam Readiness Dashboard</div>
+        <div style="font-size:11.5px;color:#e4e4e7;line-height:1.55;">
+          • <b>XP Progress:</b> ${player.xp} XP &nbsp;•&nbsp; <b>Badges:</b> ${player.unlockedAch.size} &nbsp;•&nbsp; <b>Logged Rxns:</b> ${sessionRxnLog.length}<br/>
+          • <b>Mastery Tip:</b> Complete all 5 Cation Groups + Titration Endpoint + Unknown Salt Exam to hit 100% Practical Readiness!
+        </div>
+        <button id="btn-quick-drill" style="margin-top:7px;background:#ffffff;color:#09090b;border:none;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:800;cursor:pointer;">Start Random JEE Practical Drill →</button>
+      </div>
       <div class="calc-card" style="margin-bottom:8px;">
         <div class="calc-title">+1 / +2 Titration Formula Sheet (Board Exam)</div>
         <div style="font-size:11.5px;color:#27272a;line-height:1.55;">
@@ -542,6 +550,14 @@ function renderBook() {
         </div>
       </div>
     `;
+    document.getElementById('btn-quick-drill')?.addEventListener('click', () => {
+      const pool = EXPERIMENT_CATEGORIES.flatMap((c) => c.items).filter((it) => it.arSteps?.length);
+      if (pool.length === 0) return;
+      const pick = pool[Math.floor(Math.random() * pool.length)];
+      player.startExperiment(pick);
+      player.toggleNotebook(false);
+      player.notify(`Quick Drill Active: ${pick.title} — follow Smart Glasses!`, 'ach');
+    });
     return;
   }
 

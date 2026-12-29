@@ -59,10 +59,11 @@ export function buildLabEnvironment(scene, renderer) {
     [6.5, 3.95, -3.5, 4.6],
     [0.0, 3.95, 4.8, 4.4],
     [10.2, 3.65, -0.5, 3.4],
-    [-3.4, 3.45, -7.8, 3.6],
-    [-10.4, 3.4, -0.5, 3.4]
+    [-3.4, 3.45, -7.8, 4.4],
+    [-10.4, 3.4, -0.5, 3.6],
+    [-10.4, 3.15, 3.2, 4.2]
   ]) {
-    const pt = new THREE.PointLight(0xf0e9df, li, 28, 1.0);
+    const pt = new THREE.PointLight(0xf3eee6, li, 28, 1.0);
     pt.position.set(lx, ly, lz);
     scene.add(pt);
   }
@@ -1142,17 +1143,76 @@ export function buildLabEnvironment(scene, renderer) {
   for (const ox of [-7.2, -4.6, -1.2, 1.6]) outletBatch.add([ox, 1.18, -9.94]);
   outletBatch.build(scene);
 
-  // Subtle instrument power cords routing from analytical instruments up toward rear outlets
-  const cordMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.85 });
-  for (const cx of [-6.1, -4.5, -2.75, -1.1]) {
+  // Instrument power cords routed EXACTLY into the NEMA dual-socket wall outlets (zero floating ends!)
+  const cordMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.85 });
+  const plugMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.6 });
+  for (const [instX, ox] of [[-7.25, -7.2], [-4.55, -4.6], [-1.15, -1.2], [1.55, 1.6]]) {
     const cordCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(cx, 0.96, -9.45),
-      new THREE.Vector3(cx + 0.08, 0.94, -9.75),
-      new THREE.Vector3(cx + 0.12, 1.05, -9.9),
-      new THREE.Vector3(cx + 0.14, 1.14, -9.92)
+      new THREE.Vector3(instX, 0.94, -9.5),
+      new THREE.Vector3(instX, 0.92, -9.82),
+      new THREE.Vector3(ox, 1.03, -9.9),
+      new THREE.Vector3(ox, 1.15, -9.92)
     ]);
     scene.add(new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 12, 0.005, 6, false), cordMat));
+    const plug = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.028, 10), plugMat);
+    plug.rotation.x = Math.PI / 2;
+    plug.position.set(ox, 1.15, -9.92);
+    scene.add(plug);
   }
+
+  // Realistic West Microscope Bench Clutter (Slide Box, Petri Dishes, Kimwipes, Staining Bottles, Clipboard)
+  const clutterWhite = new THREE.MeshStandardMaterial({ color: 0xd8dee6, roughness: 0.68 });
+  const clutterWood = new THREE.MeshStandardMaterial({ color: 0x6b4f35, roughness: 0.78 });
+  const slideBox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.048, 0.14), clutterWood);
+  slideBox.position.set(-12.24, 0.957, 4.35);
+  scene.add(slideBox);
+  const kimBox = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.088, 0.12), new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.62 }));
+  kimBox.position.set(-12.28, 0.977, 4.05);
+  scene.add(kimBox);
+  const kimPaper = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.055, 6), clutterWhite);
+  kimPaper.position.set(-12.28, 1.038, 4.05);
+  scene.add(kimPaper);
+  const petriGeo = new THREE.CylinderGeometry(0.05, 0.05, 0.016, 20);
+  const petriMat = new THREE.MeshPhysicalMaterial({ color: 0xdceef8, transparent: true, opacity: 0.42, roughness: 0.08 });
+  for (let i = 0; i < 3; i++) {
+    const pDish = new THREE.Mesh(petriGeo, petriMat);
+    pDish.position.set(-12.16 + i * 0.06, 0.941 + (i === 2 ? 0.016 : 0), 3.72 + (i === 1 ? 0.08 : 0));
+    scene.add(pDish);
+  }
+  const clipMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.72 });
+  const clipboard = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.008, 0.3), clipMat);
+  clipboard.position.set(-12.02, 0.937, 2.72);
+  clipboard.rotation.y = 0.28;
+  scene.add(clipboard);
+  const microPaper = new THREE.Mesh(new THREE.PlaneGeometry(0.19, 0.26), clutterWhite);
+  microPaper.rotation.x = -Math.PI / 2;
+  microPaper.rotation.z = -0.28;
+  microPaper.position.set(-12.02, 0.943, 2.72);
+  scene.add(microPaper);
+  const deskLampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.02, 16), darkMetalMat);
+  deskLampBase.position.set(-12.35, 0.943, 2.65);
+  scene.add(deskLampBase);
+  const lampNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.34, 8), steelMat);
+  lampNeck.position.set(-12.35, 1.11, 2.65);
+  scene.add(lampNeck);
+  const lampShade = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.09, 14, 1, false), darkMetalMat);
+  lampShade.rotation.z = -0.35;
+  lampShade.position.set(-12.24, 1.25, 2.65);
+  scene.add(lampShade);
+
+  // Subtle Analytical Bench Clutter (Sample Vial Rack + Wash Bottle + Notebook)
+  const vialTray = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.026, 0.11), new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.52 }));
+  vialTray.position.set(-2.55, 0.946, -9.25);
+  scene.add(vialTray);
+  for (let i = 0; i < 6; i++) {
+    const vial = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.056, 10), petriMat);
+    vial.position.set(-2.64 + i * 0.036, 0.974, -9.25);
+    scene.add(vial);
+  }
+  const logBook = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.018, 0.28), new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.72 }));
+  logBook.position.set(-1.75, 0.942, -9.02);
+  logBook.rotation.y = -0.22;
+  scene.add(logBook);
 
   // Subtle matte floor walkway scuff decals (breaks up sterile floor uniformity)
   const scfCanvas = document.createElement('canvas');
