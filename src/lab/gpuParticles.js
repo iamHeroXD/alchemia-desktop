@@ -120,41 +120,42 @@ class GpuParticlePool {
           vec3 col = aColor;
 
           if (mode < 0.5) {
-            // Fireball: blackbody white-hot core -> target flame -> deep amber
-            sizeCurve = 0.72 + sin(t * 3.14159) * 1.15;
-            vec3 hot = vec3(1.0, 0.98, 0.92);
-            vec3 cool = vec3(0.88, 0.30, 0.04);
-            col = t < 0.25 ? mix(hot, aColor, t / 0.25) : mix(aColor, cool, min(1.0, (t - 0.25) * 0.95));
-            alpha = (t < 0.14 ? t / 0.14 : pow(1.0 - (t - 0.14) / 0.86, 1.35)) * 0.86;
+            // Fireball: dramatic volumetric blackbody white-gold core -> rich vivid flame -> ember
+            sizeCurve = 0.78 + sin(t * 3.14159) * 1.48;
+            vec3 hot = vec3(1.0, 0.99, 0.94);
+            vec3 cool = vec3(0.85, 0.22, 0.02);
+            col = t < 0.2 ? mix(hot, aColor, t / 0.2) : mix(aColor, cool, min(1.0, (t - 0.2) * 1.05));
+            alpha = (t < 0.1 ? t / 0.1 : pow(1.0 - (t - 0.1) / 0.9, 1.15)) * 0.94;
           } else if (mode < 1.5) {
-            // Smoke / Vapor curl
-            sizeCurve = 0.75 + t * 3.4;
-            alpha = min(1.0, t * 4.0) * pow(1.0 - t, 1.3) * 0.34;
+            // Rich billowing Smoke / Vapor curl (dramatic volume without white wash!)
+            sizeCurve = 0.95 + t * 4.1;
+            col = mix(aColor * 1.08, aColor * 0.68, t);
+            alpha = min(1.0, t * 4.5) * pow(1.0 - t, 1.2) * 0.62;
           } else if (mode < 2.5) {
-            // Spark streak
-            sizeCurve = mix(1.25, 0.45, t);
-            col = mix(vec3(1.0, 0.96, 0.82), aColor, smoothstep(0.0, 0.55, t));
-            alpha = (1.0 - t) * 0.95;
+            // Crisp blazing ballistic spark trail
+            sizeCurve = mix(1.65, 0.55, t);
+            col = mix(vec3(1.0, 0.98, 0.88), aColor, smoothstep(0.0, 0.62, t));
+            alpha = pow(1.0 - t, 0.85) * 1.0;
           } else if (mode < 3.5) {
-            // Plasma / Luminol glow
-            sizeCurve = 0.65 + sin(t * 3.14159) * 0.85;
-            alpha = sin(t * 3.14159) * 0.72;
+            // Pulsing bioluminescent / plasma vortex glow
+            sizeCurve = 0.75 + sin(t * 3.14159) * 1.05;
+            alpha = sin(t * 3.14159) * 0.82;
           } else if (mode < 4.5) {
-            // Twinkling Crystal / Golden Rain
-            sizeCurve = 0.75 + 0.45 * abs(sin(age * 6.0 + seed * 10.0));
-            alpha = (1.0 - t * 0.45) * 0.95;
+            // Twinkling faceted crystal / Golden Rain plates
+            sizeCurve = 0.92 + 0.55 * abs(sin(age * 7.5 + seed * 10.0));
+            alpha = (1.0 - t * 0.35) * 0.98;
           } else if (mode < 5.5) {
-            // Water splash droplet
-            sizeCurve = 0.9 + t * 0.35;
-            alpha = (1.0 - t) * 0.72;
+            // Crisp water / gas micro-bubble droplet
+            sizeCurve = 0.95 + t * 0.45;
+            alpha = (1.0 - t) * 0.84;
           } else {
-            // Foam blob
-            sizeCurve = 0.5 + sin(min(1.0, t * 2.0) * 1.5708) * 1.15;
-            alpha = pow(1.0 - t, 1.3) * 0.82;
+            // Dense shaded 3D foam / precipitate tendril cloud
+            sizeCurve = 0.55 + sin(min(1.0, t * 1.9) * 1.5708) * 1.32;
+            alpha = pow(1.0 - t, 1.15) * 0.92;
           }
 
           float dist = max(0.35, -mvPosition.z);
-          gl_PointSize = clamp(aMeta.z * sizeCurve * (320.0 * uPixelRatio / dist), 1.5, 118.0);
+          gl_PointSize = clamp(aMeta.z * sizeCurve * (360.0 * uPixelRatio / dist), 1.8, 136.0);
 
           vColor = col;
           vAlpha = alpha;
@@ -178,31 +179,39 @@ class GpuParticlePool {
           float shape = 0.0;
 
           if (vMode > 1.5 && vMode < 2.5) {
-            // Directional spark streak oriented along screen-space velocity
+            // Razor-sharp elongated incandescent spark streak along velocity vector
             float vLen = length(vVelScreen);
             vec2 dir = vLen > 0.0001 ? normalize(vVelScreen) : vec2(0.0, 1.0);
             vec2 p = vec2(dot(uv, vec2(-dir.y, dir.x)), dot(uv, dir));
-            shape = exp(-dot(p * vec2(7.5, 2.3), p * vec2(7.5, 2.3)));
+            shape = exp(-dot(p * vec2(11.0, 1.75), p * vec2(11.0, 1.75)));
+            shape = max(shape, smoothstep(0.14, 0.0, d) * 0.95);
           } else if (vMode > 3.5 && vMode < 4.5) {
-            // 4-point crystal glint star
-            float star = max(exp(-abs(uv.x) * 16.0 - abs(uv.y) * 4.5), exp(-abs(uv.y) * 16.0 - abs(uv.x) * 4.5));
-            float core = smoothstep(0.32, 0.0, d);
-            shape = max(star * 0.9, core);
+            // 4-point faceted crystal star glint
+            float star = max(exp(-abs(uv.x) * 16.0 - abs(uv.y) * 4.2), exp(-abs(uv.y) * 16.0 - abs(uv.x) * 4.2));
+            float core = smoothstep(0.34, 0.0, d);
+            shape = max(star, core);
           } else if (vMode > 0.5 && vMode < 1.5) {
-            // Soft wispy rotating smoke puff
-            float ang = vSeed * 6.2831 + vLifeT * 1.9;
+            // Multi-lobe turbulent volumetric smoke puff (rich organic silhouette!)
+            float ang = vSeed * 6.2831 + vLifeT * 2.1;
             float ca = cos(ang), sa = sin(ang);
             vec2 ru = mat2(ca, -sa, sa, ca) * uv;
-            float puff = smoothstep(0.49, 0.06, length(ru * vec2(0.95, 1.08)));
-            float lump = 0.72 + 0.28 * sin(ru.x * 11.0 + vSeed * 8.0) * cos(ru.y * 10.0);
-            shape = puff * lump;
+            float turb = 0.72 + 0.28 * sin(ru.x * 13.0 + vSeed * 9.0) * cos(ru.y * 12.0 - vSeed * 6.0);
+            float puff = smoothstep(0.49, 0.04, length(ru * vec2(0.92, 1.06)));
+            shape = puff * turb;
           } else if (vMode > 5.5) {
-            // Soft shaded spherical foam bubble
+            // True 3D-shaded spherical foam bubble / precipitate floc with top-left highlight
             if (d > 0.48) discard;
-            float rim = sqrt(max(0.0, 0.2304 - d * d));
-            shape = 0.65 + rim * 0.85;
+            float nz = sqrt(max(0.0, 0.2304 - d * d));
+            vec3 nrm = normalize(vec3(uv.x, -uv.y, nz));
+            float diff = 0.55 + 0.45 * max(0.0, dot(nrm, normalize(vec3(-0.35, 0.65, 0.7))));
+            shape = diff * smoothstep(0.49, 0.34, d);
+          } else if (vMode < 0.5) {
+            // Dynamic turbulent licking flame lobe (not a flat round dot!)
+            float wobble = 0.8 + 0.22 * sin(uv.y * 18.0 + vLifeT * 14.0 + vSeed * 12.0);
+            float core = smoothstep(0.48 * wobble, 0.0, length(uv * vec2(1.18, 0.92)));
+            shape = core * core * 1.15;
           } else {
-            // Smooth radial glow / fireball / droplet
+            // Smooth radial glow / droplet
             shape = smoothstep(0.5, 0.02, d);
             shape *= shape;
           }

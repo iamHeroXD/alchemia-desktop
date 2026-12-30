@@ -215,7 +215,34 @@ export const REACTION_CATALOG = [
   { cat: 'Showcase & Fun', name: 'Magic Water-to-Wine Bleach', eq: 'MnO₄⁻ (Purple) + SO₃²⁻ → Mn²⁺ (Clear)', note: 'Instant color vanishing magic trick.' },
   { cat: 'Showcase & Fun', name: 'Cobalt Mood Ring Equilibrium', eq: '[Co(H₂O)₆]²⁺ (Pink) ⇌ [CoCl₄]²⁻ (Blue)', note: 'Reversible Le Chatelier mood shift.' },
   { cat: 'Showcase & Fun', name: 'Magnesium Acid Turbo-Fizz', eq: 'Mg + 2 HCl → MgCl₂ + H₂↑ + Spark', note: 'Exothermic rapid gas rush.' },
-  { cat: 'Showcase & Fun', name: 'Silver Christmas Tree', eq: 'Cu + 2 AgNO₃ → Cu(NO₃)₂ + 2 Ag(s)↓', note: 'Glittering metallic silver dendrites.' }
+  { cat: 'Showcase & Fun', name: 'Silver Christmas Tree', eq: 'Cu + 2 AgNO₃ → Cu(NO₃)₂ + 2 Ag(s)↓', note: 'Glittering metallic silver dendrites.' },
+  // --- +26 ORGANIC, COORDINATION, BIOCHEM & SPECTACULAR ENCYCLOPEDIA ENTRIES ---
+  { cat: 'Organic Tests', name: 'Iodoform Yellow Crystal Test', eq: 'CH₃COCH₃ + 3 I₂ + 4 NaOH → CHI₃↓ (Yellow) + CH₃COONa', note: 'Confirms methyl ketone / CH₃CH(OH)– group.' },
+  { cat: 'Organic Tests', name: 'Benedict Reducing Sugar Test', eq: 'RCHO + 2 Cu²⁺ (Citrate) + 5 OH⁻ → Cu₂O↓ (Brick Red)', note: 'Blue → Green → Yellow → Brick-Red progression.' },
+  { cat: 'Organic Tests', name: 'Biuret Peptide Violet Test', eq: 'Peptide + CuSO₄ + NaOH → Violet Cu²⁺-Biuret Complex', note: 'Classic +2 biomolecule protein test.' },
+  { cat: 'Organic Tests', name: 'Xanthoproteic Protein Test', eq: 'Aromatic Protein + conc. HNO₃ → Yellow Nitro-Compound', note: 'Turns deep orange on adding NH₄OH.' },
+  { cat: 'Organic Tests', name: 'Molisch Carbohydrate Ring', eq: 'Carbohydrate + α-Naphthol + H₂SO₄ → Violet Ring', note: 'General confirmatory test for all sugars.' },
+  { cat: 'Organic Tests', name: 'Lucas Alcohol Distinction', eq: 'R–OH + HCl/ZnCl₂ → R–Cl (Turbidity)', note: '3° instant • 2° ~5 min • 1° no turbidity at RT.' },
+  { cat: 'Organic Tests', name: 'Bromine Unsaturation Test', eq: 'R–CH=CH–R + Br₂ (Orange) → Colorless Dibromide', note: 'Instant decolorization confirms alkene/alkyne.' },
+  { cat: 'Organic Tests', name: 'Baeyer Alkene Test (Cold KMnO₄)', eq: '3 C₂H₄ + 2 KMnO₄ + 4 H₂O → 3 Glycol + 2 MnO₂↓', note: 'Purple permanganate turns brown-clear.' },
+  { cat: 'Organic Tests', name: 'Liebermann Phenol Nitroso Test', eq: 'Phenol + NaNO₂ + H₂SO₄ → Green → Red → Deep Blue', note: 'High-yield JEE qualitative organic test.' },
+  { cat: 'Organic Tests', name: 'Carbylamine Foul Isocyanide Test', eq: 'R–NH₂ + CHCl₃ + 3 KOH → R–NC (Pungent) + 3 KCl', note: 'Exclusive test for 1° amines.' },
+  { cat: 'Organic Tests', name: 'Hinsberg Amine Classification', eq: 'R–NH₂ + C₆H₅SO₂Cl → Alkali-Soluble Sulfonamide', note: 'Separates 1°, 2°, and 3° amines.' },
+  { cat: 'Organic Tests', name: 'Saponification Ester Hydrolysis', eq: 'RCOOR′ + NaOH —[Δ]→ RCOONa (Soap) + R′OH', note: 'Industrial soap-making alkaline hydrolysis.' },
+  { cat: 'Organic Tests', name: 'Cannizzaro Disproportionation', eq: '2 HCHO + conc. NaOH → CH₃OH + HCOONa', note: 'Aldehydes lacking α-H undergo self-redox.' },
+  { cat: 'Organic Tests', name: 'Sodium Bicarbonate Acid Test', eq: 'R–COOH + NaHCO₃ → R–COONa + H₂O + CO₂↑', note: 'Distinguishes carboxylic acids from phenols!' },
+  { cat: 'JEE Salt Analysis', name: 'DMG Nickel Rosy-Red Complex', eq: 'Ni²⁺ + 2 DMG + 2 NH₃ → [Ni(DMG)₂]↓ (Rosy Red)', note: 'Iconic JEE confirmatory test for Ni²⁺!' },
+  { cat: 'JEE Salt Analysis', name: 'Nessler Ammonia Brown Precipitate', eq: '2 K₂[HgI₄] + NH₃ + 3 KOH → [OHg₂NH₂]I↓ (Brown)', note: 'Ultra-sensitive NH₄⁺ / NH₃ test.' },
+  { cat: 'JEE Salt Analysis', name: 'Chromyl Chloride Red Vapor (Cl⁻)', eq: '4 NaCl + K₂Cr₂O₇ + 6 H₂SO₄ → 2 CrO₂Cl₂↑ (Red)', note: 'Only ionic chlorides give red CrO₂Cl₂ gas.' },
+  { cat: 'JEE Salt Analysis', name: 'Borax Bead Cobalt Sapphire', eq: 'Na₂B₄O₇ + CoO —[Δ]→ Co(BO₂)₂ (Deep Blue Bead)', note: 'Classic dry blowpipe test for Co²⁺.' },
+  { cat: 'JEE Salt Analysis', name: 'Cobalt Nitrate Charcoal (Zn/Al)', eq: 'ZnO + CoO → Rinmann Green | Al₂O₃ + CoO → Thénard Blue', note: 'Confirms Al³⁺ (blue) vs Zn²⁺ (green) dry test.' },
+  { cat: 'JEE Salt Analysis', name: 'Ammonium Molybdate Phosphate', eq: 'PO₄³⁻ + 12 MoO₄²⁻ + 24 H⁺ → (NH₄)₃PO₄·12MoO₃↓', note: 'Canary-yellow precipitate on gentle warming.' },
+  { cat: 'Titrations & Redox', name: 'Potassium Permanganate–Oxalate', eq: '2 MnO₄⁻ + 5 C₂O₄²⁻ + 16 H⁺ → 2 Mn²⁺ + 10 CO₂↑', note: 'Classic CBSE +2 hot titration (60 °C).' },
+  { cat: 'Titrations & Redox', name: 'Briggs–Rauscher Oscillating Clock', eq: 'H₂O₂ + IO₃⁻ + Malonic Acid → Amber ↔ Blue ↔ Clear', note: 'Mesmerizing multi-cycle chemical oscillator!' },
+  { cat: 'Titrations & Redox', name: 'Belousov–Zhabotinsky Waves', eq: 'BrO₃⁻ + Ce⁴⁺/Fe(phen)₃ → Pulsing Red ↔ Blue Rings', note: 'Non-equilibrium thermodynamic waves.' },
+  { cat: 'Showcase & Fun', name: 'Pharaoh Serpent (Baking Soda + Sugar)', eq: 'Sucrose + NaHCO₃ + Fuel → Growing Black Carbon Ash', note: 'Safe tabletop expanding ash column.' },
+  { cat: 'Showcase & Fun', name: 'Chemiluminescent Glow Stick (TCPO)', eq: 'TCPO + H₂O₂ + Dye → Cold Fluorescent Emission', note: 'Real concert glow-stick chemistry.' },
+  { cat: 'Showcase & Fun', name: 'Green Boron Methanol Flame', eq: 'B(OCH₃)₃ + 4.5 O₂ → Bright Neon-Green Vortex Fire', note: 'Famous boric acid green fire tornado demo.' }
 ];
 
 export const EXPERIMENT_CATEGORIES = [

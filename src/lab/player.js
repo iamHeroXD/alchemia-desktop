@@ -117,7 +117,43 @@ export class LabPlayer {
       clearcoatRoughness: 0.04,
       depthWrite: false
     });
-    this.pourStream = new THREE.Mesh(new THREE.BufferGeometry(), this.pourStreamMat);
+    // Pre-allocated Zero-GC dynamic tube mesh for smooth parabolic pour stream (NO per-frame geometry dispose!)
+    this._streamSegs = 14;
+    this._streamRadSegs = 6;
+    const vCount = (this._streamSegs + 1) * (this._streamRadSegs + 1);
+    const streamPos = new Float32Array(vCount * 3);
+    const streamUv = new Float32Array(vCount * 2);
+    const streamIdx = [];
+    for (let i = 0; i <= this._streamSegs; i++) {
+      for (let j = 0; j <= this._streamRadSegs; j++) {
+        const idx = i * (this._streamRadSegs + 1) + j;
+        streamUv[idx * 2] = j / this._streamRadSegs;
+        streamUv[idx * 2 + 1] = (i / this._streamSegs) * 2.8;
+      }
+    }
+    for (let i = 0; i < this._streamSegs; i++) {
+      for (let j = 0; j < this._streamRadSegs; j++) {
+        const a = i * (this._streamRadSegs + 1) + j;
+        const b = (i + 1) * (this._streamRadSegs + 1) + j;
+        const c = (i + 1) * (this._streamRadSegs + 1) + (j + 1);
+        const d = i * (this._streamRadSegs + 1) + (j + 1);
+        streamIdx.push(a, b, d, b, c, d);
+      }
+    }
+    const streamGeo = new THREE.BufferGeometry();
+    streamGeo.setAttribute('position', new THREE.BufferAttribute(streamPos, 3).setUsage(THREE.DynamicDrawUsage));
+    streamGeo.setAttribute('uv', new THREE.BufferAttribute(streamUv, 2));
+    streamGeo.setIndex(streamIdx);
+    this._streamPosAttr = streamGeo.attributes.position;
+    this._streamTmpA = new THREE.Vector3();
+    this._streamTmpB = new THREE.Vector3();
+    this._streamTmpC = new THREE.Vector3();
+    this._streamTmpT = new THREE.Vector3();
+    this._streamTmpN = new THREE.Vector3();
+    this._streamTmpBi = new THREE.Vector3();
+    this._streamUp = new THREE.Vector3(0, 1, 0);
+    this.pourStream = new THREE.Mesh(streamGeo, this.pourStreamMat);
+    this.pourStream.frustumCulled = false;
     this.pourStream.visible = false;
     this.scene.add(this.pourStream);
     this.pourTargetVessel = null;
@@ -1464,38 +1500,64 @@ export class LabPlayer {
     const fillRatio = Math.min(0.88, (this.pourTargetVessel.mixture?.totalVolumeMl || 0) / (this.pourTargetVessel.spec?.cap || 250));
     const liquidSurfaceY = tPos.y + Math.max(0.015, fillRatio * tSpecH * 0.84);
 
-    // Compute actual spout lip in world space based on held bottle/vessel orientation
+    // Spout lip world position matching tilted held bottle/vessel neck
     const spoutLocalY = this.heldItem.type === 'bottle' ? 0.145 : (this.heldItem.spec?.h || 0.125) * 0.96;
-    const spoutOffset = new THREE.Vector3(0, spoutLocalY, 0).applyQuaternion(this.heldItem.mesh.quaternion);
-    const start = hPos.clone().add(spoutOffset);
-    const end = new THREE.Vector3(tPos.x, liquidSurfaceY, tPos.z);
+    const start = this._streamTmpA.set(0, spoutLocalY, 0).applyQuaternion(this.heldItem.mesh.quaternion).add(hPos);
+    const end = this._streamTmpB.set(tPos.x, liquidSurfaceY, tPos.z);
 
-    // True gravity-assisted parabolic arc (starts nearly horizontal out of the lip, curves down vertically)
-    const cp1 = new THREE.Vector3(
-      start.x + (end.x - start.x) * 0.45,
-      Math.max(start.y, tPos.y + tSpecH + 0.025) - 0.012,
-      start.z + (end.z - start.z) * 0.45
-    );
-    const cp2 = new THREE.Vector3(
-      end.x + (start.x - end.x) * 0.12,
-      (cp1.y + end.y) * 0.55,
-      end.z + (start.z - end.z) * 0.12
-    );
-    const curve = new THREE.CubicBezierCurve3(start, cp1, cp2, end);
+    // Fast zero-GC quadratic gravity arc vertex update (ZERO TubeGeometry rebuild/dispose!)
+    const mid = this._streamTmpC.copy(start).lerp(end, 0.44);
+    mid.y = Math.max(start.y, tPos.y + tSpecH + 0.025) - 0.01;
 
-    // Taper thickness subtly: thicker at spout, thinner/accelerated entering meniscus
     const prog = 1 - Math.max(0, this.pourTimer / this.pourDuration);
     const flowScale = prog < 0.12 ? prog / 0.12 : prog > 0.82 ? (1 - prog) / 0.18 : 1.0;
-    const radius = Math.max(0.0022, 0.0056 * (0.35 + 0.65 * flowScale));
-    const oldGeo = this.pourStream.geometry;
-    this.pourStream.geometry = new THREE.TubeGeometry(curve, 18, radius, 8, false);
-    oldGeo.dispose();
+    const baseR = Math.max(0.0022, 0.0062 * (0.35 + 0.65 * flowScale));
 
-    // Animate scrolling liquid texture along the stream direction!
-    if (this.pourStreamTex) {
-      this.pourStreamTex.offset.y = (this.pourStreamTex.offset.y - 0.14) % 1;
+    const segs = this._streamSegs;
+    const rSegs = this._streamRadSegs;
+    const arr = this._streamPosAttr.array;
+
+    for (let i = 0; i <= segs; i++) {
+      const u = i / segs;
+      const iu = 1 - u;
+      // Quadratic Bezier point
+      const px = iu * iu * start.x + 2 * iu * u * mid.x + u * u * end.x;
+      const py = iu * iu * start.y + 2 * iu * u * mid.y + u * u * end.y;
+      const pz = iu * iu * start.z + 2 * iu * u * mid.z + u * u * end.z;
+
+      // Tangent
+      const tx = 2 * iu * (mid.x - start.x) + 2 * u * (end.x - mid.x);
+      const ty = 2 * iu * (mid.y - start.y) + 2 * u * (end.y - mid.y);
+      const tz = 2 * iu * (mid.z - start.z) + 2 * u * (end.z - mid.z);
+      const t = this._streamTmpT.set(tx, ty, tz).normalize();
+      const n = this._streamTmpN.crossVectors(t, this._streamUp);
+      if (n.lengthSq() < 0.001) n.set(1, 0, 0);
+      n.normalize();
+      const bi = this._streamTmpBi.crossVectors(t, n).normalize();
+
+      // Natural stream necking: thicker at spout, thinner under gravity acceleration
+      const r = baseR * (1.1 - u * 0.42 + Math.sin(u * 14.0 - this.pourTimer * 28.0) * 0.08);
+      for (let j = 0; j <= rSegs; j++) {
+        const ang = (j / rSegs) * Math.PI * 2;
+        const ca = Math.cos(ang) * r;
+        const sa = Math.sin(ang) * r;
+        const o = (i * (rSegs + 1) + j) * 3;
+        arr[o] = px + n.x * ca + bi.x * sa;
+        arr[o + 1] = py + n.y * ca + bi.y * sa;
+        arr[o + 2] = pz + n.z * ca + bi.z * sa;
+      }
     }
-    this.pourStreamMat.opacity = Math.max(0.25, 0.88 * flowScale);
+    this._streamPosAttr.needsUpdate = true;
+
+    if (this.pourStreamTex) {
+      this.pourStreamTex.offset.y = (this.pourStreamTex.offset.y - 0.16) % 1;
+    }
+    this.pourStreamMat.opacity = Math.max(0.28, 0.9 * flowScale);
+
+    // Emit realistic trailing droplet as stream breaks off!
+    if (prog > 0.8 && prog < 0.88 && this.vfxSystem && Math.random() < 0.35) {
+      this.vfxSystem.trigger('splash', start, this.pourSplashColor, 1);
+    }
   }
 
   handleRinse() {
@@ -1916,9 +1978,15 @@ export class LabPlayer {
       this.heldItem.mesh.rotateZ(tiltAngle + Math.sin(time * 36) * 0.14 * this.saltShakeAnim);
       this.heldItem.mesh.rotateX(-tiltAngle * 0.16);
 
+      // Anatomical grip offset tuned per item (bottle neck vs wide beaker vs thin probe)
       this.gloveGroup.visible = true;
-      this.gloveGroup.position.copy(this.heldItem.mesh.position);
+      const gOffX = this.heldItem.type === 'bottle' ? 0.016 : this.heldItem.type === 'vessel' ? 0.026 : 0.008;
+      const gOffY = this.heldItem.type === 'bottle' ? 0.056 : this.heldItem.type === 'vessel' ? 0.044 : 0.018;
+      const gOffZ = this.heldItem.type === 'bottle' ? 0.008 : 0.016;
+      const gripWorld = this._tmpVec2.set(gOffX, gOffY, gOffZ).applyQuaternion(this.heldItem.mesh.quaternion);
+      this.gloveGroup.position.copy(this.heldItem.mesh.position).add(gripWorld);
       this.gloveGroup.quaternion.copy(this.heldItem.mesh.quaternion);
+      this.gloveGroup.rotateZ(-Math.min(0.22, tiltAngle * 0.1));
 
       if (this.heldItem.type === 'vessel') {
         this.heldItem.moveTiltX = -this.velocity.z * 0.028;

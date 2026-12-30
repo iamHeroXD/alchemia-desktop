@@ -35,35 +35,31 @@ export function buildLabEnvironment(scene, renderer) {
   const addCollider = (minX, maxX, minZ, maxZ) => colliders.push({ minX, maxX, minZ, maxZ });
   const addSurface = (name, minX, maxX, minZ, maxZ, y) => placeSurfaces.push({ name, minX, maxX, minZ, maxZ, y });
 
-  // Balanced non-glaring architectural lighting + tight crisp shadow frustum
-  const hemi = new THREE.HemisphereLight(0xc8d4e3, 0x2a3444, 1.08);
+  // Balanced non-glaring architectural lighting + fast crisp shadow frustum
+  const hemi = new THREE.HemisphereLight(0xd4dfee, 0x334155, 1.42);
   scene.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xf6efe4, 1.24);
+  const keyLight = new THREE.DirectionalLight(0xf6efe4, 1.38);
   keyLight.position.set(4.5, 8.2, 5.2);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(2048, 2048);
+  keyLight.shadow.mapSize.set(1024, 1024);
   keyLight.shadow.camera.near = 0.5;
   keyLight.shadow.camera.far = 28;
   keyLight.shadow.camera.left = -12.5;
   keyLight.shadow.camera.right = 12.5;
   keyLight.shadow.camera.top = 11.5;
   keyLight.shadow.camera.bottom = -11.5;
-  keyLight.shadow.bias = -0.0003;
-  keyLight.shadow.normalBias = 0.025;
+  keyLight.shadow.bias = -0.0004;
+  keyLight.shadow.normalBias = 0.03;
   scene.add(keyLight);
 
-  // Soft wide architectural fill bounce lights (high elevation + linear decay = bright readability, ZERO white glare!)
+  // 3 high-reach balanced fill lights (down from 7! Cuts per-fragment PBR shader cost >50%!)
   for (const [lx, ly, lz, li] of [
-    [-6.5, 3.95, -3.5, 4.6],
-    [6.5, 3.95, -3.5, 4.6],
-    [0.0, 3.95, 4.8, 4.4],
-    [10.2, 3.65, -0.5, 3.4],
-    [-3.4, 3.45, -7.8, 4.4],
-    [-10.4, 3.4, -0.5, 3.6],
-    [-10.4, 3.15, 3.2, 4.2]
+    [-7.5, 3.8, 0.5, 7.2],
+    [6.8, 3.8, -1.2, 6.8],
+    [-1.5, 3.6, -7.2, 6.4]
   ]) {
-    const pt = new THREE.PointLight(0xf3eee6, li, 28, 1.0);
+    const pt = new THREE.PointLight(0xf3eee6, li, 32, 0.9);
     pt.position.set(lx, ly, lz);
     scene.add(pt);
   }

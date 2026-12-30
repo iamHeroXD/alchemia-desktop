@@ -318,31 +318,31 @@ export class LabVfxSystem {
       em.sparkAccum += dt * intensity;
 
       if (em.kind === 'thermite') {
-        if (em.sparkAccum >= 0.045) {
+        if (em.sparkAccum >= 0.028) {
           em.sparkAccum = 0;
-          this.trigger('sparks', em.pos, prog < 0.55 ? 0xfef08a : 0xf97316, 6);
+          this.trigger('sparks', em.pos, prog < 0.55 ? 0xfef08a : 0xf97316, 14);
         }
-        if (em.accum >= 0.065 && prog < 0.75) {
+        if (em.accum >= 0.045 && prog < 0.8) {
           em.accum = 0;
-          this.trigger('fireball', em.pos, prog < 0.35 ? 0xffffff : 0xfbbf24, 3);
-          this.trigger('plasma', em.pos, 0xf59e0b, 2);
+          this.trigger('fireball', em.pos, prog < 0.3 ? 0xffffff : 0xfbbf24, 6);
+          this.trigger('plasma', em.pos, 0xf59e0b, 3);
         }
-        if (em.smokeAccum >= 0.11) {
+        if (em.smokeAccum >= 0.075) {
           em.smokeAccum = 0;
-          this.trigger('smoke', em.pos, 0xe2e8f0, 2);
+          this.trigger('smoke', em.pos, prog < 0.4 ? 0xf1f5f9 : 0x94a3b8, 4);
         }
       } else if (em.kind === 'explosion') {
-        if (em.accum >= 0.06 && prog < 0.52) {
+        if (em.accum >= 0.04 && prog < 0.58) {
           em.accum = 0;
-          this.trigger('fireball', em.pos, prog < 0.25 ? 0xffffff : em.color, 4);
+          this.trigger('fireball', em.pos, prog < 0.22 ? 0xffffff : em.color, 7);
         }
-        if (em.sparkAccum >= 0.055 && prog < 0.68) {
+        if (em.sparkAccum >= 0.032 && prog < 0.72) {
           em.sparkAccum = 0;
-          this.trigger('sparks', em.pos, em.color, 6);
+          this.trigger('sparks', em.pos, em.color, 13);
         }
-        if (em.smokeAccum >= 0.1) {
+        if (em.smokeAccum >= 0.068) {
           em.smokeAccum = 0;
-          this.trigger('smoke', em.pos, 0xd4d4d8, 3);
+          this.trigger('smoke', em.pos, 0x9ca3af, 5);
         }
       } else if (em.kind === 'coloredFire') {
         if (em.accum >= 0.075) {

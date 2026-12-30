@@ -45,27 +45,27 @@ import { LabPlayer } from './lab/player.js';
 
 const canvas = document.getElementById('lab-canvas');
 
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.35));
-renderer.shadowMap.enabled = true;
+let qualityMode = localStorage.getItem('alchemia_quality') || 'BAL'; // 'PERF' | 'BAL' | 'ULTRA'
+renderer.setPixelRatio(qualityMode === 'PERF' ? 0.8 : qualityMode === 'ULTRA' ? Math.min(window.devicePixelRatio, 1.35) : 1.0);
+renderer.shadowMap.enabled = qualityMode !== 'PERF';
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.04;
+renderer.toneMappingExposure = 1.08;
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.05, 65);
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-// Half-resolution bloom (4x lower GPU fill-rate + high HDR threshold 1.85 = ZERO glare on white objects!)
 const bloomRes = new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth * 0.5)), Math.max(1, Math.floor(window.innerHeight * 0.5)));
 const bloomPass = new UnrealBloomPass(bloomRes, 0.16, 0.25, 1.85);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
-let bloomEnabled = true;
+let bloomEnabled = qualityMode === 'ULTRA'; // Direct fast render in BAL/PERF -> MASSIVE FPS boost!
 
 const rack1 = createTestTubeRack(new THREE.Vector3(1.38, 0.933, -0.35), 3);
 const rack2 = createTestTubeRack(new THREE.Vector3(2.45, 0.933, 3.92), 2);
@@ -498,12 +498,19 @@ function renderBook() {
     </svg>`;
     rightEl.innerHTML = `
       <div class="calc-card" style="margin-bottom:8px;background:#09090b;color:#f8fafc;border-color:#27272a;">
-        <div class="calc-title" style="color:#fff;">Exam Readiness Dashboard</div>
+        <div class="calc-title" style="color:#fff;">Exam Readiness &amp; 1-Click Reaction Showcase</div>
         <div style="font-size:11.5px;color:#e4e4e7;line-height:1.55;">
           • <b>XP Progress:</b> ${player.xp} XP &nbsp;•&nbsp; <b>Badges:</b> ${player.unlockedAch.size} &nbsp;•&nbsp; <b>Logged Rxns:</b> ${sessionRxnLog.length}<br/>
-          • <b>Mastery Tip:</b> Complete all 5 Cation Groups + Titration Endpoint + Unknown Salt Exam to hit 100% Practical Readiness!
+          • Launch any signature VFX demo right on the central beaker or start a random JEE drill:
         </div>
-        <button id="btn-quick-drill" style="margin-top:7px;background:#ffffff;color:#09090b;border:none;border-radius:999px;padding:5px 12px;font-size:11px;font-weight:800;cursor:pointer;">Start Random JEE Practical Drill →</button>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:7px;">
+          <button id="btn-quick-drill" style="background:#ffffff;color:#09090b;border:none;border-radius:999px;padding:4px 10px;font-size:10.5px;font-weight:800;cursor:pointer;">Random JEE Drill →</button>
+          <button class="demo-btn" data-demo="thermite" style="background:#27272a;color:#fff;border:1px solid #52525b;border-radius:999px;padding:4px 9px;font-size:10.5px;font-weight:700;cursor:pointer;">Demo: Thermite</button>
+          <button class="demo-btn" data-demo="smokeCascade" style="background:#27272a;color:#fff;border:1px solid #52525b;border-radius:999px;padding:4px 9px;font-size:10.5px;font-weight:700;cursor:pointer;">Demo: CO₂ Fog</button>
+          <button class="demo-btn" data-demo="goldenRain" style="background:#27272a;color:#fff;border:1px solid #52525b;border-radius:999px;padding:4px 9px;font-size:10.5px;font-weight:700;cursor:pointer;">Demo: Golden Rain</button>
+          <button class="demo-btn" data-demo="chemilum" style="background:#27272a;color:#fff;border:1px solid #52525b;border-radius:999px;padding:4px 9px;font-size:10.5px;font-weight:700;cursor:pointer;">Demo: Luminol</button>
+          <button class="demo-btn" data-demo="volcano" style="background:#27272a;color:#fff;border:1px solid #52525b;border-radius:999px;padding:4px 9px;font-size:10.5px;font-weight:700;cursor:pointer;">Demo: Volcano</button>
+        </div>
       </div>
       <div class="calc-card" style="margin-bottom:8px;">
         <div class="calc-title">+1 / +2 Titration Formula Sheet (Board Exam)</div>
@@ -557,6 +564,26 @@ function renderBook() {
       player.startExperiment(pick);
       player.toggleNotebook(false);
       player.notify(`Quick Drill Active: ${pick.title} — follow Smart Glasses!`, 'ach');
+    });
+    rightEl.querySelectorAll('.demo-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const kind = btn.getAttribute('data-demo');
+        const target = vessels[0];
+        if (!target) return;
+        const wp = target.mesh.getWorldPosition(new THREE.Vector3());
+        const cMap = { thermite: 0xfef08a, smokeCascade: 0xf1f5f9, goldenRain: 0xfde047, chemilum: 0x38bdf8, volcano: 0xf97316 };
+        target.mixture.clear();
+        target.mixture.addReagent('H2O', 85);
+        target.mixture.displayColor.setHex(kind === 'chemilum' ? 0x0284c7 : kind === 'goldenRain' ? 0xfacc15 : kind === 'volcano' ? 0x16a34a : 0xe2e8f0);
+        target.mixture.opacity = 0.72;
+        target.updateVisuals();
+        vfxSystem.trigger(kind, wp, cMap[kind] || 0xfef08a, 1);
+        if (kind === 'thermite' || kind === 'volcano') labAudio.playExplosion(0.8);
+        else labAudio.playFizz();
+        player.toggleNotebook(false);
+        player.teleportTo(wp.x - 0.15, wp.z + 1.5, 0);
+        player.notify(`Live Showcase Demo: ${kind.toUpperCase()} active!`, 'rxn');
+      });
     });
     return;
   }
@@ -1284,6 +1311,48 @@ const toggleHazardMode = () => {
 };
 modeBtn?.addEventListener('click', toggleHazardMode);
 
+const qualityBtn = document.getElementById('btn-quality-hud');
+const applyQuality = (mode) => {
+  qualityMode = mode;
+  localStorage.setItem('alchemia_quality', mode);
+  if (qualityBtn) {
+    qualityBtn.textContent = mode;
+    qualityBtn.classList.toggle('active', mode === 'ULTRA');
+  }
+  const dpr = mode === 'PERF' ? 0.78 : mode === 'ULTRA' ? Math.min(window.devicePixelRatio || 1, 1.35) : 1.0;
+  renderer.setPixelRatio(dpr);
+  vfxSystem.gpu.setPixelRatio(dpr);
+  renderer.shadowMap.enabled = mode !== 'PERF';
+  renderer.shadowMap.needsUpdate = mode !== 'PERF';
+  bloomEnabled = mode === 'ULTRA';
+  player?.notify(`Graphics Quality: ${mode === 'PERF' ? 'PERF (Max FPS)' : mode === 'ULTRA' ? 'ULTRA (Bloom + High DPR)' : 'BALANCED (Fast & Crisp)'}`);
+};
+if (qualityBtn) {
+  qualityBtn.textContent = qualityMode;
+  qualityBtn.classList.toggle('active', qualityMode === 'ULTRA');
+  qualityBtn.addEventListener('click', () => {
+    const next = qualityMode === 'PERF' ? 'BAL' : qualityMode === 'BAL' ? 'ULTRA' : 'PERF';
+    applyQuality(next);
+  });
+}
+
+// Lab Kinetics Stopwatch (Click or [Z] to start/pause/reset)
+const timerBtn = document.getElementById('btn-timer-hud');
+let timerRunning = false;
+let timerSec = 0;
+const formatTimer = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const toggleStopwatch = () => {
+  if (timerRunning) { timerRunning = false; }
+  else if (timerSec > 0.2) { timerSec = 0; if (timerBtn) timerBtn.textContent = '00:00'; }
+  else { timerRunning = true; }
+  timerBtn?.classList.toggle('active', timerRunning);
+};
+timerBtn?.addEventListener('click', toggleStopwatch);
+window.addEventListener('keydown', (e) => {
+  if (document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
+  if (e.code === 'KeyZ') toggleStopwatch();
+});
+
 const slowBtn = document.getElementById('btn-slowmo-hud');
 const toggleSlowMo = () => {
   slowMoFactor = slowMoFactor === 1.0 ? 0.25 : 1.0;
@@ -1509,7 +1578,9 @@ updateBtnEl?.addEventListener('click', () => {
 const clock = new THREE.Clock();
 let elapsed = 0;
 let boilCheckAccum = 0;
-let shadowRefreshAccum = 0;
+let timerUiAccum = 0;
+let fpsWatchAccum = 0;
+let fpsWatchFrames = 0;
 
 function animate() {
   requestAnimationFrame(animate);
@@ -1517,22 +1588,40 @@ function animate() {
   const simDt = rawDt * slowMoFactor;
   elapsed += simDt;
 
+  if (timerRunning) {
+    timerSec += rawDt;
+    timerUiAccum += rawDt;
+    if (timerUiAccum >= 0.25 && timerBtn) {
+      timerUiAccum = 0;
+      timerBtn.textContent = formatTimer(timerSec);
+    }
+  }
+
   player.update(rawDt, elapsed);
   envData.update(simDt, elapsed);
   vfxSystem.update(simDt, camera);
   destruction.update(simDt);
-  for (const item of updatables) {
+  for (let i = 0; i < updatables.length; i++) {
+    const item = updatables[i];
     if (item.update) item.update(simDt, elapsed, onReaction, vfxSystem);
   }
 
-  shadowRefreshAccum += rawDt;
-  if (shadowRefreshAccum >= 1.5 && renderer.shadowMap.enabled) {
-    shadowRefreshAccum = 0;
-    renderer.shadowMap.needsUpdate = true;
+  // Adaptive FPS watchdog: auto-drops DPR slightly if sustained < 26 FPS in ULTRA/BAL
+  fpsWatchAccum += rawDt;
+  fpsWatchFrames++;
+  if (fpsWatchAccum >= 4.0) {
+    const avgFps = fpsWatchFrames / fpsWatchAccum;
+    fpsWatchAccum = 0;
+    fpsWatchFrames = 0;
+    if (avgFps < 26 && bloomEnabled) {
+      bloomEnabled = false;
+      renderer.setPixelRatio(0.9);
+      vfxSystem.gpu.setPixelRatio(0.9);
+    }
   }
 
   boilCheckAccum += rawDt;
-  if (boilCheckAccum >= 0.4) {
+  if (boilCheckAccum >= 0.5) {
     boilCheckAccum = 0;
     const anyBoiling = vessels.some((v) => v.mixture.totalVolumeMl > 2 && v.mixture.temperature >= 92);
     labAudio.setHumLoop('boil', anyBoiling, 1850, 'bandpass', 0.022);
